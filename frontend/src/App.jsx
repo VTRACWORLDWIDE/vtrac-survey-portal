@@ -7452,11 +7452,17 @@ function SummaryRankCard({ title, rows, icon }) {
 
 function ProjectReport({ project, data }) {
   const reportRows = data?.reportRows || data?.recent || [];
+  const totalResponses = Number(data?.totals?.total_samples || reportRows.length);
   const questionReports = useMemo(
-    () => buildQuestionReports(project?.questions || [], reportRows),
-    [project?.questions, reportRows]
+    () => buildQuestionReports(
+      project?.questions || [],
+      reportRows,
+      totalResponses,
+      data?.reportAnswerCoverage || [],
+      data?.reportFrequencies || []
+    ),
+    [project?.questions, reportRows, totalResponses, data?.reportAnswerCoverage, data?.reportFrequencies]
   );
-  const totalResponses = reportRows.length;
   const totalQuestions = (project?.questions || []).filter((question) => !hiddenQuestionIds.has(question.id)).length;
   const averageCompletion = questionReports.length
     ? Math.round(questionReports.reduce((sum, report) => sum + report.answerRate, 0) / questionReports.length)
@@ -7722,21 +7728,33 @@ function QuestionReportCard({ report, index }) {
   );
 }
 
-function buildQuestionReports(questions, rows) {
+function buildQuestionReports(questions, rows, exactTotal = rows.length, answerCoverage = [], reportFrequencies = []) {
   const visibleQuestions = questions.filter((question) => !hiddenQuestionIds.has(question.id));
+  const coverageByQuestion = new Map(answerCoverage.map((row) => [String(row.question_id), Number(row.answered) || 0]));
+  const frequenciesByQuestion = new Map();
+  reportFrequencies.forEach((row) => {
+    const questionId = String(row.question_id);
+    const questionRows = frequenciesByQuestion.get(questionId) || [];
+    questionRows.push({ value: String(row.value || '').trim(), frequency: Number(row.frequency) || 0 });
+    frequenciesByQuestion.set(questionId, questionRows);
+  });
+
   return visibleQuestions.map((question) => {
     const values = rows
       .map((row) => row.answers?.[question.id])
       .map((value) => String(value ?? '').trim())
       .filter(Boolean);
-    const total = rows.length;
-    const answered = values.length;
+    const total = Number(exactTotal) || rows.length;
+    const answered = coverageByQuestion.has(question.id) ? coverageByQuestion.get(question.id) : values.length;
     const missing = Math.max(total - answered, 0);
     const answerRate = total ? Math.round((answered / total) * 100) : 0;
     const kind = question.type === 'number' ? 'number' : 'category';
+    const exactFrequencies = frequenciesByQuestion.get(question.id) || [];
     const rowsForQuestion = kind === 'number'
       ? []
-      : buildFrequencyRows(values, answered, question.options || [], question.type);
+      : exactFrequencies.length
+        ? buildFrequencyRowsFromCounts(exactFrequencies, answered, question.options || [], question.type)
+        : buildFrequencyRows(values, values.length, question.options || [], question.type);
 
     return {
       id: question.id,
@@ -7753,6 +7771,26 @@ function buildQuestionReports(questions, rows) {
       stats: kind === 'number' ? numericStats(values) : null
     };
   });
+}
+
+function buildFrequencyRowsFromCounts(rows, answered, options, questionType) {
+  const optionLookup = new Map((options || []).map((option) => [normalizeForMatch(option), option]));
+  return rows
+    .map((row) => ({
+      value: optionLookup.get(normalizeForMatch(row.value)) || row.value,
+      frequency: Number(row.frequency) || 0,
+      percentage: answered ? Number((((Number(row.frequency) || 0) / answered) * 100).toFixed(2)) : 0
+    }))
+    .filter((row) => row.value && row.frequency > 0)
+    .sort((a, b) => {
+      if (b.frequency !== a.frequency) return b.frequency - a.frequency;
+      if (['select', 'radio'].includes(questionType)) {
+        const aIndex = options.indexOf(a.value);
+        const bIndex = options.indexOf(b.value);
+        if (aIndex !== -1 || bIndex !== -1) return (aIndex === -1 ? 999 : aIndex) - (bIndex === -1 ? 999 : bIndex);
+      }
+      return a.value.localeCompare(b.value);
+    });
 }
 
 function getQuestionChartType(question, rowsForQuestion) {

@@ -792,7 +792,10 @@ app.get('/api/dashboard', requireAdmin, requireAnyAdminPermission('platform.over
     const mapWhere = filters.where
       ? `${filters.where} AND latitude IS NOT NULL AND longitude IS NOT NULL`
       : 'WHERE latitude IS NOT NULL AND longitude IS NOT NULL';
-    const [totals, byDate, byEnumerator, byLocation, byTerminal, byMovement, bySurveyPoint, byProject, qualitySummary, byReviewStatus, recent, reportRows, mapRows] = await Promise.all([
+    const reportValueWhere = filters.where
+      ? `${filters.where} AND NULLIF(BTRIM(report_answer.value #>> '{}'), '') IS NOT NULL`
+      : `WHERE NULLIF(BTRIM(report_answer.value #>> '{}'), '') IS NOT NULL`;
+    const [totals, byDate, byEnumerator, byLocation, byTerminal, byMovement, bySurveyPoint, byProject, qualitySummary, byReviewStatus, recent, reportRows, reportAnswerCoverage, reportFrequencies, mapRows] = await Promise.all([
       query(
         `SELECT
           COUNT(*)::int AS total_samples,
@@ -924,6 +927,32 @@ app.get('/api/dashboard', requireAdmin, requireAnyAdminPermission('platform.over
         filters.params
       ),
       query(
+        `SELECT report_answer.key AS question_id, COUNT(*)::int AS answered
+        FROM survey_responses
+        CROSS JOIN LATERAL jsonb_each(COALESCE(answers, '{}'::jsonb)) AS report_answer
+        ${reportValueWhere}
+        GROUP BY report_answer.key`,
+        filters.params
+      ),
+      query(
+        `SELECT
+          report_answer.key AS question_id,
+          report_answer.value #>> '{}' AS value,
+          COUNT(*)::int AS frequency
+        FROM survey_responses
+        CROSS JOIN LATERAL jsonb_each(COALESCE(answers, '{}'::jsonb)) AS report_answer
+        ${reportValueWhere}
+          AND EXISTS (
+            SELECT 1
+            FROM survey_questions report_question
+            WHERE report_question.project_id = survey_responses.project_id
+              AND report_question.question_key = report_answer.key
+              AND report_question.type IN ('select', 'radio')
+          )
+        GROUP BY report_answer.key, report_answer.value #>> '{}'`,
+        filters.params
+      ),
+      query(
         `SELECT id, enumerator_name, location, latitude, longitude, gps_accuracy, submitted_at
         FROM survey_responses
         ${mapWhere}
@@ -946,6 +975,8 @@ app.get('/api/dashboard', requireAdmin, requireAnyAdminPermission('platform.over
       byReviewStatus: byReviewStatus.rows,
       recent: recent.rows,
       reportRows: reportRows.rows,
+      reportAnswerCoverage: reportAnswerCoverage.rows,
+      reportFrequencies: reportFrequencies.rows,
       mapRows: mapRows.rows
     });
   } catch (error) {

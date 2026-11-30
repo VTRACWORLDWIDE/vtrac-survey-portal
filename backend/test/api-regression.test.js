@@ -1,4 +1,5 @@
 import request from 'supertest';
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const testDatabaseUrl = 'postgres://surveyos_test:surveyos_test_only@127.0.0.1:55433/vtrac_survey_test';
@@ -150,5 +151,33 @@ describe('response, reporting, and export regression', () => {
     expect(csv.status).toBe(200);
     expect(csv.headers['content-type']).toContain('text/csv');
     expect(csv.text).toContain('Enumerator');
+  });
+
+  it('reconciles filtered raw CSV and XLSX exports with the authorised response scope', async () => {
+    const csv = await request(app)
+      .get('/api/responses/export.csv')
+      .query({ projectId: project.id, location: 'Kadiri' })
+      .set('Authorization', `Bearer ${token}`);
+    expect(csv.status).toBe(200);
+    const csvLines = csv.text.trimEnd().split('\n');
+    expect(csvLines.length - 1).toBe(2106);
+    expect(csv.text).toContain('Synthetic');
+
+    const xlsx = await request(app)
+      .get('/api/responses/export.xlsx')
+      .query({ projectId: project.id, location: 'Kadiri' })
+      .set('Authorization', `Bearer ${token}`)
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks = [];
+        response.on('data', (chunk) => chunks.push(chunk));
+        response.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+    expect(xlsx.status).toBe(200);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(xlsx.body);
+    const sheet = workbook.getWorksheet('All Responses');
+    expect(sheet.rowCount - 1).toBe(2106);
+    expect(sheet.getRow(2).getCell(1).value).toBeTruthy();
   });
 });

@@ -7,6 +7,7 @@ import { ENTERPRISE_PREVIEW_STORAGE_KEY, isEnterprisePreviewActive } from './ent
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpRight,
   BarChart3,
   CalendarClock,
   CheckCircle2,
@@ -3507,6 +3508,42 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
         </aside>
 
         <div className="admin-main">
+          {enterpriseMode && ['overview', 'projects', 'library', 'projectWorkspace'].includes(activeAdminSection) && (
+            <EnterpriseAdminContent
+              activeSection={activeAdminSection}
+              projectTab={projectWorkspaceTab}
+              dataTab={projectDataTab}
+              projects={projects}
+              filteredProjects={filteredProjects}
+              projectCounts={projectCounts}
+              projectStatusFilter={projectStatusFilter}
+              selectedProject={selectedProject}
+              selectedProjectStatus={selectedProjectStatus}
+              selectedProjectQuestions={selectedProjectQuestions}
+              data={data}
+              clients={clients}
+              users={users}
+              vendors={vendors}
+              foundation={foundation}
+              filters={filters}
+              appliedFilters={appliedFilters}
+              filterOptions={filterOptions}
+              loading={loading}
+              projectSearch={projectSearch}
+              onProjectSearch={setProjectSearch}
+              onStatusFilter={setProjectStatusFilter}
+              onRefresh={refreshAdminData}
+              onOpenSection={openAdminSection}
+              onOpenProject={openProjectWorkspace}
+              onSetDataTab={setProjectDataTab}
+              onDeploy={() => deployProject(selectedProject)}
+              onTest={() => selectedProject && window.open(selectedProject.publicUrl, '_blank')}
+              onFilterChange={(key, value) => setFilters((current) => ({ ...current, [key]: value }))}
+              onApplyFilters={() => setAppliedFilters({ ...filters })}
+              onResetFilters={() => { const empty = { enumerator: '', location: '', dateFrom: '', dateTo: '' }; setFilters(empty); setAppliedFilters(empty); }}
+            />
+          )}
+          <div className={enterpriseMode && ['overview', 'projects', 'library', 'projectWorkspace'].includes(activeAdminSection) ? 'legacy-admin-content enterprise-legacy-hidden' : 'legacy-admin-content'}>
           {!canAccessAdminSection(activeAdminSection) && (
             <AccessRestrictedPanel roleLabel={currentRoleLabel} section={activeAdminSection} />
           )}
@@ -4271,10 +4308,145 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
             </div>
           )}
           {status && <p className="status success">{status}</p>}
+          </div>
         </div>
       </div>
     </section>
   );
+}
+
+function EnterpriseAdminContent({
+  activeSection,
+  projectTab,
+  dataTab,
+  projects,
+  filteredProjects,
+  projectCounts,
+  projectStatusFilter,
+  selectedProject,
+  selectedProjectStatus,
+  selectedProjectQuestions,
+  data,
+  clients,
+  users,
+  vendors,
+  foundation,
+  filters,
+  appliedFilters,
+  filterOptions,
+  loading,
+  projectSearch,
+  onProjectSearch,
+  onStatusFilter,
+  onRefresh,
+  onOpenSection,
+  onOpenProject,
+  onSetDataTab,
+  onDeploy,
+  onTest,
+  onFilterChange,
+  onApplyFilters,
+  onResetFilters
+}) {
+  const totalResponses = Number(data?.totals?.total_samples || projects.reduce((sum, project) => sum + Number(project.responseCount || 0), 0));
+  const recent = data?.recent || [];
+  const activeProjects = projects.filter((project) => getProjectStatus(project) === 'deployed').length;
+  const activeEnumerators = new Set(recent.map((row) => row.enumerator_name).filter(Boolean)).size;
+  const quality = data?.qualitySummary;
+  const sectionLabel = activeSection === 'overview' ? 'Executive dashboard' : activeSection === 'projects' ? 'Projects directory' : activeSection === 'library' ? 'Portfolio analytics' : selectedProject?.name || 'Workspace';
+
+  return (
+    <main className="p2b-content" aria-label="SurveyOS enterprise dashboard">
+      <div className="p2b-page-head">
+        <div>
+          <span className="p2b-kicker">VTRAC WORLDWIDE · DIGITAL SURVEY PLATFORM</span>
+          <h1>{sectionLabel}</h1>
+          <p>{activeSection === 'overview' ? 'A clear operational view of authorised survey activity and data health.' : 'Monitor authorised survey work with consistent analytical context.'}</p>
+        </div>
+        <div className="p2b-head-actions">
+          <button className="secondary compact-button" onClick={onRefresh} disabled={loading}><RefreshCw size={15} /> {loading ? 'Refreshing' : 'Refresh data'}</button>
+        </div>
+      </div>
+
+      {(activeSection === 'overview' || activeSection === 'library') && (
+        <>
+          <div className="p2b-metric-grid">
+            <P2BMetric label="Accessible projects" value={projects.length} detail={`${activeProjects} deployed`} tone="navy" />
+            <P2BMetric label="Total responses" value={totalResponses} detail="Current authorised scope" tone="teal" />
+            <P2BMetric label="Active enumerators" value={activeEnumerators || '-'} detail="Seen in recent results" tone="blue" />
+            <P2BMetric label="Average quality" value={quality?.average_quality_score != null ? `${quality.average_quality_score}%` : '-'} detail={quality ? `${quality.flagged_count || 0} flagged` : 'Unavailable'} tone="violet" />
+          </div>
+          <div className="p2b-chart-grid">
+            <TrendChartPanel title="Response trend" rows={data?.byDate || []} labelKey="date" valueKey="samples" />
+            <DonutBreakdownPanel title="Project mix" rows={data?.byProject || []} labelKey="project" valueKey="samples" />
+            <RankedBreakdownPanel title="Survey locations" rows={data?.byLocation || []} labelKey="location" valueKey="samples" />
+          </div>
+          <div className="p2b-lower-grid">
+            <P2BSection title="Recent activity" action={<button className="link-button" onClick={() => selectedProject && onOpenProject(selectedProject, 'data')}>View data</button>}>
+              <P2BActivityList rows={recent.slice(0, 6)} />
+            </P2BSection>
+            <P2BSection title="Project status">
+              <div className="p2b-status-list">{Object.entries(projectCounts).map(([key, value]) => <div key={key}><span className={`p2b-status-dot ${key}`} />{key}<strong>{value}</strong></div>)}</div>
+            </P2BSection>
+          </div>
+        </>
+      )}
+
+      {activeSection === 'projects' && (
+        <>
+          <div className="p2b-directory-toolbar">
+            <label className="p2b-search"><Search size={17} /><input value={projectSearch} onChange={(event) => onProjectSearch(event.target.value)} placeholder="Search projects" /></label>
+            <div className="p2b-filter-pills">{['all', 'deployed', 'draft', 'archived'].map((key) => <button key={key} className={projectStatusFilter === key ? 'active' : ''} onClick={() => onStatusFilter(key)}>{key} <strong>{projectCounts[key]}</strong></button>)}</div>
+          </div>
+          <P2BSection title="Projects" action={<span className="p2b-muted">{filteredProjects.length} shown</span>}>
+            <div className="p2b-table-wrap"><table className="p2b-table"><thead><tr><th>Project</th><th>Status</th><th>Responses</th><th>Questions</th><th>Last activity</th><th /></tr></thead><tbody>{filteredProjects.map((project) => <tr key={project.id}><td><button className="p2b-table-link" onClick={() => onOpenProject(project)}>{project.name}</button><small>{project.slug}</small></td><td><span className={`project-status ${getProjectStatus(project)}`}>{getProjectStatus(project)}</span></td><td>{formatStatNumber(project.responseCount || 0)}</td><td>{project.questions?.length || 0}</td><td>{formatProjectDate(project.updatedAt)}</td><td><button className="icon-button" aria-label={`Open ${project.name}`} onClick={() => onOpenProject(project)}><ArrowUpRight size={16} /></button></td></tr>)}{filteredProjects.length === 0 && <tr><td colSpan="6"><p className="empty">No projects match this view.</p></td></tr>}</tbody></table></div>
+          </P2BSection>
+        </>
+      )}
+
+      {activeSection === 'projectWorkspace' && selectedProject && (
+        <>
+          <div className="p2b-project-head"><div><button className="back-link" onClick={() => onOpenSection('projects')}>Back to projects</button><h2>{selectedProject.name}</h2><p>{selectedProject.description || 'Survey project workspace'}</p></div><div className="p2b-project-actions"><span className={`project-status ${selectedProjectStatus}`}>{selectedProjectStatus}</span>{selectedProjectStatus === 'draft' ? <button className="primary compact-button" onClick={onDeploy}><Upload size={15} /> Deploy</button> : <button className="secondary compact-button" onClick={onTest}><Eye size={15} /> Test survey</button>}</div></div>
+          <P2BFilterToolbar filters={filters} filterOptions={filterOptions} onChange={onFilterChange} onApply={onApplyFilters} onReset={onResetFilters} />
+          <div className="p2b-project-tabs"><button className={projectTab === 'summary' ? 'active' : ''} onClick={() => onOpenProject(selectedProject, 'summary')}>Overview</button><button className={projectTab === 'data' && dataTab === 'reports' ? 'active' : ''} onClick={() => { onSetDataTab('reports'); onOpenProject(selectedProject, 'data'); }}>Analytics</button><button className={projectTab === 'data' && dataTab !== 'reports' ? 'active' : ''} onClick={() => { onSetDataTab('table'); onOpenProject(selectedProject, 'data'); }}>Responses</button></div>
+          {projectTab === 'summary' && <div className="p2b-project-summary"><div className="p2b-metric-grid"><P2BMetric label="Submitted responses" value={data?.totals?.total_samples || 0} detail="Active filter context" tone="teal" /><P2BMetric label="Questions" value={selectedProjectQuestions} detail="Configured questionnaire" tone="navy" /><P2BMetric label="Locations" value={data?.byLocation?.length || 0} detail="Observed survey locations" tone="blue" /><P2BMetric label="GPS coverage" value={data?.questionAnalytics?.gps?.valid != null ? `${Math.round((data.questionAnalytics.gps.valid / Math.max(data.questionAnalytics.gps.eligible, 1)) * 100)}%` : '-'} detail="Valid coordinates" tone="violet" /></div><div className="p2b-chart-grid"><TrendChartPanel title="Response trend" rows={data?.byDate || []} labelKey="date" valueKey="samples" /><DonutBreakdownPanel title="Location mix" rows={data?.byLocation || []} labelKey="location" valueKey="samples" /></div></div>}
+          {projectTab === 'data' && dataTab === 'reports' && <ProjectReport project={selectedProject} data={data} />}
+          {projectTab === 'data' && dataTab !== 'reports' && <P2BSection title="Response coverage"><RecentTable rows={data?.recent || []} project={selectedProject} loading={loading} onView={() => {}} onEdit={() => {}} /></P2BSection>}
+        </>
+      )}
+
+      {['organisation', 'users', 'clients', 'vendors'].includes(activeSection) && <P2BAdminSummary section={activeSection} foundation={foundation} users={users} clients={clients} vendors={vendors} onOpenSection={onOpenSection} />}
+    </main>
+  );
+}
+
+function P2BMetric({ label, value, detail, tone }) {
+  return <div className={`p2b-metric p2b-metric-${tone}`}><span>{label}</span><strong>{formatStatNumber(value)}</strong><small>{detail}</small></div>;
+}
+
+function P2BSection({ title, action, children }) {
+  return <section className="p2b-section"><div className="p2b-section-head"><h2>{title}</h2>{action}</div>{children}</section>;
+}
+
+function P2BActivityList({ rows }) {
+  if (!rows.length) return <p className="empty">No recent activity in this filter context.</p>;
+  return <div className="p2b-activity-list">{rows.map((row) => <div key={row.id}><span className="p2b-activity-icon"><ClipboardList size={15} /></span><div><strong>{row.enumerator_name || 'Enumerator'}</strong><small>{row.location || 'Location unavailable'} · {formatProjectDateTime(row.submitted_at)}</small></div><b>{row.review_status || 'Accept'}</b></div>)}</div>;
+}
+
+function P2BFilterToolbar({ filters, filterOptions, onChange, onApply, onReset }) {
+  return <div className="p2b-filter-toolbar"><label>Survey period<input type="date" value={filters.dateFrom} onChange={(event) => onChange('dateFrom', event.target.value)} /></label><label>to<input type="date" value={filters.dateTo} onChange={(event) => onChange('dateTo', event.target.value)} /></label><label>Location<select value={filters.location} onChange={(event) => onChange('location', event.target.value)}><option value="">All locations</option>{(filterOptions.locations || []).map((item) => <option key={item}>{item}</option>)}</select></label><label>Enumerator<select value={filters.enumerator} onChange={(event) => onChange('enumerator', event.target.value)}><option value="">All enumerators</option>{(filterOptions.enumerators || []).map((item) => <option key={item}>{item}</option>)}</select></label><button className="primary compact-button" onClick={onApply}><Search size={15} /> Apply</button><button className="link-button" onClick={onReset}>Reset</button></div>;
+}
+
+function P2BAdminSummary({ section, foundation, users, clients, vendors, onOpenSection }) {
+  const map = { organisation: ['Organisation context', foundation.organisation?.name || 'VTRAC Worldwide', 'Organisation and workspace settings'], users: ['Users & RBAC', `${users.length} staff users`, 'Role and project access assignments'], clients: ['Clients', `${clients.length} client accounts`, 'Mapped client access and visibility'], vendors: ['Vendors', `${vendors.length} vendors`, 'Vendor access and project assignment'] };
+  const [title, value, detail] = map[section];
+  return <div className="p2b-admin-summary"><div className="p2b-page-head"><div><span className="p2b-kicker">MANAGEMENT</span><h1>{title}</h1><p>{detail}</p></div></div><P2BSection title="Current access context"><div className="p2b-admin-card"><strong>{value}</strong><span>Changes remain governed by existing permissions and project isolation.</span></div></P2BSection><div className="p2b-admin-links">{Object.keys(map).filter((key) => key !== section).map((key) => <button key={key} onClick={() => onOpenSection(key)}>{map[key][0]} <ArrowUpRight size={16} /></button>)}</div></div>;
+}
+
+function projectStatusLabelForProjects(projects) {
+  if (!projects.length) return 'all';
+  const statuses = new Set(projects.map(getProjectStatus));
+  return statuses.size === 1 ? [...statuses][0] : 'all';
 }
 
 function SurveyCoordinateMap({ rows, totalSamples }) {

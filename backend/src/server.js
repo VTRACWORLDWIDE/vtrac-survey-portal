@@ -11,6 +11,7 @@ import { stringify } from 'csv-stringify/sync';
 import { pool, query } from './db.js';
 import nodemailer from 'nodemailer';
 import { assertSafeTestDatabase } from './test-safety.js';
+import { aggregateQuestions } from './analytics.js';
 
 const app = express();
 const port = Number(process.env.PORT || 8081);
@@ -975,6 +976,7 @@ app.get('/api/dashboard', requireAdmin, requireAnyAdminPermission('platform.over
       )
     ]);
 
+    const questionAnalytics = await loadQuestionAnalytics(filters);
     res.json({
       totals: totals.rows[0],
       byDate: byDate.rows,
@@ -990,8 +992,18 @@ app.get('/api/dashboard', requireAdmin, requireAnyAdminPermission('platform.over
       reportRows: reportRows.rows,
       reportAnswerCoverage: reportAnswerCoverage.rows,
       reportFrequencies: reportFrequencies.rows,
-      mapRows: mapRows.rows
+      mapRows: mapRows.rows,
+      questionAnalytics
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get('/api/analytics/questions', requireAdmin, requireAnyAdminPermission('analytics.view', 'responses.view'), async (req, res, next) => {
+  try {
+    const filters = buildFilters(req.query, assignedProjectIdsForAdmin(req.admin));
+    res.json({ analytics: await loadQuestionAnalytics(filters) });
   } catch (error) {
     next(error);
   }
@@ -3044,6 +3056,55 @@ function buildFilters(queryParams, assignedProjectIds = null) {
     where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '',
     params
   };
+}
+
+async function loadQuestionAnalytics(filters, topN = 20) {
+  const [questionResult, responseResult] = await Promise.all([
+    query(
+      `SELECT project_id, question_key, label, type, options, required, sort_order
+       FROM survey_questions
+       WHERE project_id IN (SELECT DISTINCT project_id FROM survey_responses ${filters.where})
+       ORDER BY project_id, sort_order, id`,
+      filters.params
+    ),
+    query(
+      `SELECT project_id, answers, latitude, longitude, gps_accuracy
+       FROM survey_responses
+       ${filters.where}`,
+      filters.params
+    )
+  ]);
+
+  const rowsByProject = new Map();
+  for (const row of responseResult.rows) {
+    const key = String(row.project_id || '');
+    const projectRows = rowsByProject.get(key) || [];
+    projectRows.push(row);
+    rowsByProject.set(key, projectRows);
+  }
+
+  const output = [];
+  for (const question of questionResult.rows) {
+    const rows = rowsByProject.get(String(question.project_id)) || [];
+    const result = aggregateQuestions([{
+      id: question.question_key,
+      label: question.label,
+      type: question.type,
+      options: Array.isArray(question.options) ? question.options : []
+    }], rows, { topN })[0];
+    output.push({ projectId: String(question.project_id), label: question.label, required: question.required, ...result });
+  }
+
+  const validCoordinates = responseResult.rows.filter((row) => Number.isFinite(Number(row.latitude)) && Number.isFinite(Number(row.longitude)));
+  const gps = {
+    eligible: responseResult.rows.length,
+    recorded: responseResult.rows.filter((row) => row.latitude !== null || row.longitude !== null).length,
+    valid: validCoordinates.length,
+    invalid: responseResult.rows.filter((row) => (row.latitude !== null || row.longitude !== null) && !validCoordinates.includes(row)).length,
+    missing: responseResult.rows.filter((row) => row.latitude === null && row.longitude === null).length,
+    accuracyRecorded: responseResult.rows.filter((row) => row.gps_accuracy !== null).length
+  };
+  return { questions: output, gps, responseCount: responseResult.rows.length, aggregationLimit: null, source: 'authorised database-filtered response set' };
 }
 
 function buildClientFilters(queryParams) {

@@ -94,9 +94,22 @@ describe('project and public survey lifecycle', () => {
 describe('response, reporting, and export regression', () => {
   beforeAll(async () => {
     await query(
+      `INSERT INTO survey_questions (project_id, question_key, label, type, options, required, sort_order)
+       VALUES
+        ($1, 'synthetic_city', 'Synthetic city', 'text', '[]'::jsonb, FALSE, 900),
+        ($1, 'synthetic_value', 'Synthetic value', 'number', '[]'::jsonb, FALSE, 901)
+       ON CONFLICT (project_id, question_key) DO NOTHING`,
+      [project.id]
+    );
+    await query(
       `INSERT INTO survey_responses (project_id, enumerator_name, location, answers, latitude, longitude, client_submission_id)
        SELECT $1, 'Seed Enumerator ' || (n % 8), 'Kadiri',
-         jsonb_build_object('age_group', CASE WHEN n % 2 = 0 THEN '18-25' ELSE '26-35' END, 'occupation', 'Synthetic'),
+         jsonb_build_object(
+           'age_group', CASE WHEN n % 2 = 0 THEN '18-25' ELSE '26-35' END,
+           'occupation', 'Synthetic',
+           'synthetic_city', 'City ' || n,
+           'synthetic_value', CASE WHEN n % 5 = 0 THEN '0' WHEN n % 5 = 1 THEN '-2.5' ELSE (n % 11)::text END
+         ),
          13.0 + (n::numeric / 100000), 77.0 + (n::numeric / 100000), 'seed-' || n
        FROM generate_series(1, 2105) AS n
        ON CONFLICT (client_submission_id) DO NOTHING`,
@@ -114,6 +127,17 @@ describe('response, reporting, and export regression', () => {
     expect(response.body.reportRows).toHaveLength(2000);
     expect(response.body.reportAnswerCoverage.find((row) => row.question_id === 'age_group').answered).toBe(2106);
     expect(response.body.reportFrequencies.filter((row) => row.question_id === 'age_group').reduce((sum, row) => sum + row.frequency, 0)).toBe(2106);
+    expect(response.body.questionAnalytics.responseCount).toBe(2106);
+    expect(response.body.questionAnalytics.aggregationLimit).toBeNull();
+    const city = response.body.questionAnalytics.questions.find((row) => row.questionId === 'synthetic_city');
+    const numeric = response.body.questionAnalytics.questions.find((row) => row.questionId === 'synthetic_value');
+    expect(city.eligible).toBe(2106);
+    expect(city.distinct).toBe(2105);
+    expect(city.frequencies[0].percentage).toBeCloseTo(0.05, 2);
+    expect(numeric.statistics.valid).toBe(2105);
+    expect(numeric.missing).toBe(1);
+    expect(numeric.statistics.min).toBe(-2.5);
+    expect(response.body.questionAnalytics.gps.valid).toBe(2106);
   });
 
   it('retrieves response details and existing CSV export structure', async () => {

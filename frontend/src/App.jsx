@@ -7482,7 +7482,8 @@ function ProjectReport({ project, data }) {
       reportRows,
       totalResponses,
       data?.reportAnswerCoverage || [],
-      data?.reportFrequencies || []
+      data?.reportFrequencies || [],
+      data?.questionAnalytics?.questions || []
     ),
     [project?.questions, reportRows, totalResponses, data?.reportAnswerCoverage, data?.reportFrequencies]
   );
@@ -7751,8 +7752,9 @@ function QuestionReportCard({ report, index }) {
   );
 }
 
-function buildQuestionReports(questions, rows, exactTotal = rows.length, answerCoverage = [], reportFrequencies = []) {
+function buildQuestionReports(questions, rows, exactTotal = rows.length, answerCoverage = [], reportFrequencies = [], analyticsRows = []) {
   const visibleQuestions = questions.filter((question) => !hiddenQuestionIds.has(question.id));
+  const analyticsByQuestion = new Map(analyticsRows.map((row) => [String(row.questionId), row]));
   const coverageByQuestion = new Map(answerCoverage.map((row) => [String(row.question_id), Number(row.answered) || 0]));
   const frequenciesByQuestion = new Map();
   reportFrequencies.forEach((row) => {
@@ -7763,18 +7765,21 @@ function buildQuestionReports(questions, rows, exactTotal = rows.length, answerC
   });
 
   return visibleQuestions.map((question) => {
+    const exactAnalytics = analyticsByQuestion.get(String(question.id));
     const values = rows
       .map((row) => row.answers?.[question.id])
       .map((value) => String(value ?? '').trim())
       .filter(Boolean);
-    const total = Number(exactTotal) || rows.length;
-    const answered = coverageByQuestion.has(question.id) ? coverageByQuestion.get(question.id) : values.length;
-    const missing = Math.max(total - answered, 0);
+    const total = exactAnalytics ? Number(exactAnalytics.eligible) : (Number(exactTotal) || rows.length);
+    const answered = exactAnalytics ? Number(exactAnalytics.answered) : (coverageByQuestion.has(question.id) ? coverageByQuestion.get(question.id) : values.length);
+    const missing = exactAnalytics ? Number(exactAnalytics.missing) : Math.max(total - answered, 0);
     const answerRate = total ? Math.round((answered / total) * 100) : 0;
     const kind = question.type === 'number' ? 'number' : 'category';
     const exactFrequencies = frequenciesByQuestion.get(question.id) || [];
     const rowsForQuestion = kind === 'number'
       ? []
+      : exactAnalytics?.frequencies?.length
+        ? exactAnalytics.frequencies
       : exactFrequencies.length
         ? buildFrequencyRowsFromCounts(exactFrequencies, answered, question.options || [], question.type)
         : buildFrequencyRows(values, values.length, question.options || [], question.type);
@@ -7791,9 +7796,18 @@ function buildQuestionReports(questions, rows, exactTotal = rows.length, answerC
       topValue: rowsForQuestion[0]?.value || '',
       rows: rowsForQuestion,
       chartType: kind === 'number' ? 'stats' : getQuestionChartType(question, rowsForQuestion),
-      stats: kind === 'number' ? numericStats(values) : null
+      stats: kind === 'number' ? (exactAnalytics?.statistics ? formatAnalyticsStats(exactAnalytics.statistics) : numericStats(values)) : null
     };
   });
+}
+
+function formatAnalyticsStats(statistics) {
+  return {
+    mean: formatStatNumber(statistics.mean),
+    median: formatStatNumber(statistics.median),
+    mode: formatStatNumber(statistics.mode),
+    stdDev: formatStatNumber(statistics.stdDev)
+  };
 }
 
 function buildFrequencyRowsFromCounts(rows, answered, options, questionType) {
@@ -7921,7 +7935,7 @@ function numericStats(values) {
 }
 
 function formatStatNumber(value) {
-  if (value === '-') return value;
+  if (value === '-' || value === null || value === undefined || !Number.isFinite(Number(value))) return '-';
   return Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 

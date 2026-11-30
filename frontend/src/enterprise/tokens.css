@@ -1,0 +1,87 @@
+.surveyos-enterprise-preview {
+  --so-navy: #102d48;
+  --so-blue: #245779;
+  --so-teal: #007f7f;
+  --so-bg: #f4f6f9;
+  --so-surface: #fff;
+  --so-border: #dce4ed;
+  --so-text: #182b40;
+  --so-muted: #64748b;
+  --so-success: #15803d;
+  --so-warning: #8a5a12;
+  --so-error: #b91c1c;
+  --so-radius-sm: 4px;
+  --so-radius-md: 8px;
+  --so-shadow: 0 1px 2px rgb(16 45 72 / 8%);
+  --so-focus: 0 0 0 3px rgb(0 127 127 / 28%);
+  color: var(--so-text);
+  background: var(--so-bg);
+  font-variant-numeric: tabular-nums;
+}
+
+.surveyos-enterprise-preview :where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--so-teal);
+  outline-offset: 2px;
+  box-shadow: var(--so-focus);
+}
+
+.surveyos-enterprise-preview .admin-console-topbar {
+  background: var(--so-surface);
+  border-bottom: 1px solid var(--so-border);
+  box-shadow: var(--so-shadow);
+}
+
+.surveyos-enterprise-preview .surveyos-app-sidebar {
+  width: 232px;
+  background: var(--so-navy);
+  color: #fff;
+}
+
+.surveyos-enterprise-preview .surveyos-sidebar-nav button,
+.surveyos-enterprise-preview .surveyos-sidebar-projects button {
+  border-radius: var(--so-radius-sm);
+}
+
+.surveyos-enterprise-preview .surveyos-sidebar-nav button.active,
+.surveyos-enterprise-preview .surveyos-sidebar-projects button.active {
+  background: #fff;
+  color: var(--so-navy);
+  box-shadow: inset 3px 0 0 var(--so-teal);
+}
+
+.surveyos-enterprise-preview .admin-main {
+  background: var(--so-bg);
+}
+
+.surveyos-enterprise-preview :where(.panel, .metric, .admin-heading, .admin-project-table, .phase1-editor-card, .rbac-matrix-card) {
+  border-color: var(--so-border);
+  border-radius: var(--so-radius-md);
+  box-shadow: var(--so-shadow);
+}
+
+.surveyos-preview-toggle {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid #b8cadb;
+  border-radius: 6px;
+  color: #153d61;
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.surveyos-preview-toggle[aria-pressed='true'] {
+  color: #fff;
+  border-color: #007f7f;
+  background: #007f7f;
+}
+
+@media (max-width: 1024px) {
+  .surveyos-enterprise-preview .surveyos-app-sidebar { width: 208px; }
+}
+
+@media (max-width: 768px) {
+  .surveyos-preview-toggle { font-size: 12px; }
+}

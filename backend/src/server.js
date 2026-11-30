@@ -10,6 +10,7 @@ import ExcelJS from 'exceljs';
 import { stringify } from 'csv-stringify/sync';
 import { pool, query } from './db.js';
 import nodemailer from 'nodemailer';
+import { assertSafeTestDatabase } from './test-safety.js';
 
 const app = express();
 const port = Number(process.env.PORT || 8081);
@@ -32,6 +33,13 @@ const clientUsername = process.env.CLIENT_USERNAME || 'client';
 const clientPassword = process.env.CLIENT_PASSWORD || 'client123';
 const tokenSecret = process.env.ADMIN_TOKEN_SECRET || 'change-this-local-secret';
 const defaultStaffPassword = process.env.STAFF_DEFAULT_PASSWORD || 'password';
+const enterprisePreviewEnabled = String(process.env.SURVEYOS_ENTERPRISE_PREVIEW_ENABLED || 'false').toLowerCase() === 'true';
+const enterprisePreviewUsers = new Set(
+  String(process.env.SURVEYOS_ENTERPRISE_PREVIEW_USERS || '')
+    .split(',')
+    .map(normalizeLoginIdentifier)
+    .filter(Boolean)
+);
 const defaultProjectSlug = 'bengaluru-second-airport-feasibility';
 const componentModes = new Set(['off', 'optional', 'mandatory']);
 const defaultComponentPolicy = {
@@ -136,7 +144,7 @@ app.use(helmet());
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') || true }));
 app.use(express.json({ limit: '60mb' }));
 
-await ensureDatabase();
+if (process.env.NODE_ENV === 'test') assertSafeTestDatabase();
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'vtrac-survey-portal' });
@@ -147,26 +155,30 @@ app.post('/api/admin/login', (req, res) => {
   const identifier = normalizeLoginIdentifier(username);
   const envAdminMatches = identifier === normalizeLoginIdentifier(adminUsername) || (adminEmail && identifier === adminEmail);
   if (envAdminMatches && password === adminPassword) {
+    const enterprisePreview = canUseEnterprisePreview(adminUsername, adminEmail);
     return res.json({
-      token: createToken(adminUsername, 'admin', null, { displayName: adminDisplayName, email: adminEmail || null }),
+      token: createToken(adminUsername, 'admin', null, { displayName: adminDisplayName, email: adminEmail || null, enterprisePreview }),
       username: adminUsername,
       role: 'admin',
       displayName: adminDisplayName,
-      email: adminEmail || null
+      email: adminEmail || null,
+      enterprisePreview
     });
   }
   return authenticateStaffLogin(identifier, password)
     .then((staff) => {
       if (!staff) return res.status(401).json({ error: 'Invalid staff login.' });
       const assignedProjectIds = Array.isArray(staff.assigned_project_ids) ? staff.assigned_project_ids.map(String) : [];
+      const enterprisePreview = canUseEnterprisePreview(staff.username, staff.email);
       res.json({
-        token: createToken(staff.username, staff.role, null, { displayName: staff.display_name, email: staff.email, employeeCode: staff.employee_code, assignedProjectIds }),
+        token: createToken(staff.username, staff.role, null, { displayName: staff.display_name, email: staff.email, employeeCode: staff.employee_code, assignedProjectIds, enterprisePreview }),
         username: staff.username,
         role: staff.role,
         displayName: staff.display_name,
         email: staff.email,
         employeeCode: staff.employee_code,
-        assignedProjectIds
+        assignedProjectIds,
+        enterprisePreview
       });
     })
     .catch((error) => {
@@ -180,7 +192,8 @@ app.get('/api/admin/me', requireAdmin, (req, res) => {
     displayName: req.admin.displayName || req.admin.username,
     email: req.admin.email || null,
     role: req.admin.role,
-    assignedProjectIds: Array.isArray(req.admin.assignedProjectIds) ? req.admin.assignedProjectIds : []
+    assignedProjectIds: Array.isArray(req.admin.assignedProjectIds) ? req.admin.assignedProjectIds : [],
+    enterprisePreview: Boolean(req.admin.enterprisePreview) && canUseEnterprisePreview(req.admin.username, req.admin.email)
   });
 });
 
@@ -1403,9 +1416,18 @@ app.use((error, _req, res, _next) => {
   res.status(error.status || 500).json({ error: message });
 });
 
-app.listen(port, () => {
-  console.log(`VTRAC Survey API listening on ${port}`);
-});
+export async function startServer() {
+  await ensureDatabase();
+  return app.listen(port, () => {
+    console.log(`VTRAC Survey API listening on ${port}`);
+  });
+}
+
+export { app, ensureDatabase };
+
+if (process.env.SURVEYOS_DISABLE_AUTO_START !== '1') {
+  await startServer();
+}
 
 async function ensureDatabase() {
   await query(`
@@ -3392,6 +3414,11 @@ function createToken(username, role, clientId = null, extraClaims = {}) {
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const signature = crypto.createHmac('sha256', tokenSecret).update(body).digest('base64url');
   return `${body}.${signature}`;
+}
+
+function canUseEnterprisePreview(username, email = '') {
+  if (!enterprisePreviewEnabled) return false;
+  return enterprisePreviewUsers.has(normalizeLoginIdentifier(username)) || enterprisePreviewUsers.has(normalizeLoginIdentifier(email));
 }
 
 function verifyToken(token) {

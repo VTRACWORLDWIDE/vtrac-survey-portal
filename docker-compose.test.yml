@@ -1,0 +1,17 @@
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: vtrac-surveyos-p1-postgres-test
+    environment:
+      POSTGRES_DB: vtrac_survey_test
+      POSTGRES_USER: surveyos_test
+      POSTGRES_PASSWORD: surveyos_test_only
+    ports:
+      - "55433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U surveyos_test -d vtrac_survey_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql/data

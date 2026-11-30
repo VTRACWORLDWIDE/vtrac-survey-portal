@@ -3,6 +3,7 @@ import html2canvas from 'html2canvas';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { findBengaluruLocations } from './data/bengaluruLocations.js';
+import { ENTERPRISE_PREVIEW_STORAGE_KEY, isEnterprisePreviewActive } from './enterprise/previewAccess.js';
 import {
   ArrowDown,
   ArrowUp,
@@ -2301,6 +2302,15 @@ function ClientDashboard({ token, onLogout }) {
 function AdminApp() {
   const [token, setToken] = useState(localStorage.getItem('vtracAdminToken') || '');
   const session = useMemo(() => decodeTokenClaims(token), [token]);
+  const previewEntitled = session?.enterprisePreview === true;
+  const [enterpriseMode, setEnterpriseMode] = useState(() => isEnterprisePreviewActive(session, localStorage.getItem(ENTERPRISE_PREVIEW_STORAGE_KEY)));
+
+  useEffect(() => {
+    if (!previewEntitled && enterpriseMode) {
+      localStorage.removeItem(ENTERPRISE_PREVIEW_STORAGE_KEY);
+      setEnterpriseMode(false);
+    }
+  }, [enterpriseMode, previewEntitled]);
 
   function handleLogin(nextToken) {
     localStorage.setItem('vtracAdminToken', nextToken);
@@ -2312,8 +2322,16 @@ function AdminApp() {
     setToken('');
   }
 
+  function toggleEnterpriseMode() {
+    if (!previewEntitled) return;
+    const nextMode = !enterpriseMode;
+    if (nextMode) localStorage.setItem(ENTERPRISE_PREVIEW_STORAGE_KEY, 'enabled');
+    else localStorage.removeItem(ENTERPRISE_PREVIEW_STORAGE_KEY);
+    setEnterpriseMode(nextMode);
+  }
+
   if (!token) return <AdminLogin onLogin={handleLogin} />;
-  return <AdminDashboard token={token} session={session} onLogout={logout} />;
+  return <AdminDashboard token={token} session={session} onLogout={logout} enterpriseMode={previewEntitled && enterpriseMode} onToggleEnterpriseMode={toggleEnterpriseMode} />;
 }
 
 function AdminLogin({ onLogin }) {
@@ -2537,7 +2555,7 @@ function AdminLogin({ onLogin }) {
   );
 }
 
-function AdminDashboard({ token, session, onLogout }) {
+function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onToggleEnterpriseMode }) {
   const [projects, setProjects] = useState([]);
   const [clients, setClients] = useState([]);
   const [foundation, setFoundation] = useState({ organisation: null, workspace: null, roles: [], permissions: [], navigation: [], counts: {} });
@@ -3386,7 +3404,7 @@ function AdminDashboard({ token, session, onLogout }) {
   ];
 
   return (
-    <section className="admin-console">
+    <section className={`admin-console ${enterpriseMode ? 'surveyos-enterprise-preview' : ''}`} data-ui-mode={enterpriseMode ? 'enterprise' : 'legacy'}>
       <div className="admin-console-topbar">
         <div className="admin-brand-mark">
           <img src="/vtrac-logo.jpg" alt="VTRAC Intelligent Traffic Solutions" />
@@ -3402,6 +3420,11 @@ function AdminDashboard({ token, session, onLogout }) {
           <Search size={22} />
           <input ref={projectSearchInputRef} value={projectSearch} onChange={(event) => setProjectSearch(event.target.value)} placeholder="Search projects" />
         </label>
+        {session?.enterprisePreview === true && (
+          <button className="surveyos-preview-toggle" type="button" onClick={onToggleEnterpriseMode} aria-pressed={enterpriseMode}>
+            {enterpriseMode ? 'Use legacy UI' : 'Enterprise preview'}
+          </button>
+        )}
         <button className="admin-avatar" onClick={onLogout} title="Logout" aria-label="Logout"><LogOut size={20} /></button>
       </div>
 

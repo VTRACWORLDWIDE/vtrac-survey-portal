@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SurveyOS P1 Owner Visual Review</title>
+  <style>
+    :root{--navy:#102d48;--blue:#245779;--teal:#007f7f;--ink:#182b40;--muted:#64748b;--bg:#f4f6f9;--line:#dce4ed}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif}
+    header{background:var(--navy);color:#fff;padding:44px max(24px,calc((100% - 1180px)/2)) 38px} header p{color:#8ee3df;margin:.4rem 0 0} h1{font-size:clamp(30px,4vw,52px);line-height:1.05;margin:0} h2{margin:42px 0 16px;color:var(--navy);font-size:27px} h3{margin:0 0 5px;color:var(--blue);font-size:18px}
+    main{max-width:1180px;margin:auto;padding:28px 24px 60px}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat,.note,.gallery-card{background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 2px #102d4812}.stat{padding:18px}.stat strong{display:block;font-size:28px;color:var(--navy)}.stat span{color:var(--muted)}
+    .note{padding:18px 20px}.note strong{color:var(--teal)} .gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.gallery-card{overflow:hidden}.gallery-card button{display:block;width:100%;padding:0;border:0;background:#f8fafc;cursor:zoom-in}.gallery-card img{display:block;width:100%;height:210px;object-fit:cover;object-position:top}.gallery-card figcaption{padding:13px 15px 15px}.gallery-card small{color:var(--muted)}
+    table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}th,td{text-align:left;padding:11px 13px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#eaf3f5;color:var(--navy)}
+    #lightbox{display:none;position:fixed;inset:0;background:#081421dd;padding:4vh 4vw;z-index:10}#lightbox.open{display:flex;align-items:center;justify-content:center}#lightbox img{max-width:94vw;max-height:90vh;border:5px solid #fff;border-radius:5px}#lightbox button{position:fixed;right:24px;top:18px;background:#fff;border:0;border-radius:4px;padding:8px 13px;font-size:20px;cursor:pointer}
+    @media(max-width:850px){.summary{grid-template-columns:repeat(2,1fr)}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}} @media(max-width:560px){main{padding:20px 14px 45px}.summary,.gallery{grid-template-columns:1fr}header{padding:32px 18px}.gallery-card img{height:190px}}
+  </style>
+</head>
+<body>
+  <header><h1>SurveyOS P1 Owner Visual Review</h1><p>Secure implementation checkpoint | Branch feature/surveyos-p1-enterprise-foundations | 30 November 2026</p></header>
+  <main>
+    <div class="summary"><div class="stat"><strong>40e9208</strong><span>review commit</span></div><div class="stat"><strong>18</strong><span>actual screenshots</span></div><div class="stat"><strong>11/11</strong><span>backend tests</span></div><div class="stat"><strong>2/2</strong><span>Playwright suites</span></div></div>
+    <div class="note" style="margin-top:18px"><strong>Review boundary:</strong> P1A/P1B only. No P2A work, production access, deployment, merge, push, migrations, or public survey changes were performed. The temporary isolated PostgreSQL container was removed after testing.</div>
+    <h2>Application Shell</h2><div class="gallery" id="shell"></div>
+    <h2>Workspace</h2><div class="gallery" id="workspace"></div>
+    <h2>Survey Management</h2><div class="gallery" id="survey"></div>
+    <h2>Data Management and Reporting</h2><div class="gallery" id="data"></div>
+    <h2>Administration</h2><div class="gallery" id="admin"></div>
+    <h2>Responsive Design</h2><div class="gallery" id="responsive"></div>
+    <h2>Legacy Compatibility</h2><div class="gallery" id="legacy"></div>
+    <h2>Design Compliance Snapshot</h2>
+    <table><thead><tr><th>Area</th><th>Rating</th><th>Review outcome</th></tr></thead><tbody>
+      <tr><td>Brand and palette</td><td>8.5/10</td><td>VTRAC branding and navy/blue/teal preview treatment are coherent.</td></tr>
+      <tr><td>Navigation and shell</td><td>8/10</td><td>Scoped preview adds clearer hierarchy, active states, and responsive sidebar behavior.</td></tr>
+      <tr><td>Typography, tables, analytics</td><td>7/10</td><td>Legacy content remains intentionally compatible; broader harmonisation is deferred.</td></tr>
+      <tr><td>Responsive behavior</td><td>8/10</td><td>Desktop, tablet, and mobile checks passed without horizontal overflow.</td></tr>
+    </tbody></table>
+    <h2>Evidence Gaps</h2><div class="note">No independent pre-P1 baseline screenshots were present in the branch. No screenshot is fabricated. Offline sync, enumerator behavior, and organisation/project isolation were covered by existing implementation documentation and API/test safeguards, but were not re-exercised in this review-only run.</div>
+  </main>
+  <div id="lightbox"><button aria-label="Close">Close</button><img alt="Expanded evidence screenshot"></div>
+  <script>
+    const root='evidence/p1/screenshots/';
+    const items={shell:[['02-application-header','Global header and enterprise preview'],['03-expanded-sidebar','Expanded sidebar'],['15-collapsed-sidebar','Collapsed sidebar']],workspace:[['04-executive-dashboard','Executive dashboard'],['05-projects-directory','Projects directory'],['06-project-overview','Project overview']],survey:[['07-survey-form-builder','Survey form builder'],['14-project-settings','Project settings']],data:[['08-response-table','Response table'],['09-reports-page','Reports and analytics']],admin:[['10-organisation-management','Organisation management'],['11-users-rbac','Users and RBAC'],['12-clients','Clients'],['13-vendors','Vendors']],responsive:[['16-tablet-administration','Tablet administration'],['17-mobile-administration','Mobile administration']],legacy:[['01-legacy-administration','Legacy administrative interface'],['18-public-survey-regression','Public survey regression']]};
+    for(const [section, entries] of Object.entries(items)){const el=document.getElementById(section); for(const [name,caption] of entries){const fig=document.createElement('figure');fig.className='gallery-card';const button=document.createElement('button');const img=document.createElement('img');img.src=root+name+'.png';img.alt=caption;button.append(img);button.onclick=()=>{document.querySelector('#lightbox img').src=img.src;document.querySelector('#lightbox').classList.add('open')};const cap=document.createElement('figcaption');cap.innerHTML='<h3>'+caption+'</h3><small>'+name+'.png</small>';fig.append(button,cap);el.append(fig)}}
+    const close=()=>document.querySelector('#lightbox').classList.remove('open');document.querySelector('#lightbox button').onclick=close;document.querySelector('#lightbox').onclick=e=>{if(e.target.id==='lightbox')close()};
+  </script>
+</body></html>

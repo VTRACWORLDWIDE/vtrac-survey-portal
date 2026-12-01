@@ -12,6 +12,7 @@ import { pool, query } from './db.js';
 import nodemailer from 'nodemailer';
 import { assertSafeTestDatabase } from './test-safety.js';
 import { aggregateQuestions, crossTabulate, groupedNumericStatistics } from './analytics.js';
+import { defaultQualityRules, validateResponses, validateRuleConfiguration } from './dataQuality.js';
 
 const app = express();
 const port = Number(process.env.PORT || 8081);
@@ -1066,6 +1067,43 @@ app.get('/api/analytics/numeric', requireAdmin, requireAnyAdminPermission('analy
       const workbook = new ExcelJS.Workbook(); const metadata = workbook.addWorksheet('Metadata'); metadata.addRows([['Project ID', projectId], ['Measure question', numeric.measureQuestion.label], ['Group question', numeric.groupQuestion?.label || 'All respondents'], ['Measure', measure], ['Denominator', numeric.denominator], ['Numeric treatment', numeric.numericTreatment]]); const worksheet = workbook.addWorksheet('Numeric analysis'); worksheet.addRows(rows); worksheet.getRow(1).font = { bold: true }; worksheet.columns.forEach((column) => { column.width = Math.min(Math.max(String(column.header || '').length + 4, 12), 24); }); res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="surveyos-numeric-${projectId}.xlsx"`); return res.send(await workbook.xlsx.writeBuffer());
     }
     res.json({ numeric });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/quality/questions', requireAdmin, requireAnyAdminPermission('quality.manage', 'analytics.view'), async (req, res, next) => {
+  try {
+    const projectId = String(req.query.projectId || '');
+    if (!projectId || !adminCanAccessProject(req.admin, projectId)) return res.status(403).json({ error: 'This project is not assigned to your account.' });
+    const result = await query(`SELECT id, question_key, label, type, options, required, sort_order FROM survey_questions WHERE project_id = $1 ORDER BY sort_order, id`, [projectId]);
+    const questions = result.rows.map((row) => ({ ...row, id: String(row.id), options: Array.isArray(row.options) ? row.options : [] }));
+    res.json({ projectId, questions, defaultRules: defaultQualityRules(questions) });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/quality/validate', requireAdmin, requireAnyAdminPermission('quality.manage'), async (req, res, next) => {
+  try {
+    const projectId = String(req.body?.projectId || '');
+    if (!projectId || !adminCanAccessProject(req.admin, projectId)) return res.status(403).json({ error: 'This project is not assigned to your account.' });
+    const questionResult = await query(`SELECT id, question_key, label, type, options, required, sort_order FROM survey_questions WHERE project_id = $1 ORDER BY sort_order, id`, [projectId]);
+    const questions = questionResult.rows.map((row) => ({ ...row, id: String(row.id), options: Array.isArray(row.options) ? row.options : [] }));
+    const rules = validateRuleConfiguration(req.body?.rules || defaultQualityRules(questions), questions);
+    const values = [projectId];
+    const clauses = ['project_id = $1'];
+    if (req.body?.dateFrom) { values.push(req.body.dateFrom); clauses.push(`submitted_at >= $${values.length}::date`); }
+    if (req.body?.dateTo) { values.push(req.body.dateTo); clauses.push(`submitted_at < ($${values.length}::date + INTERVAL '1 day')`); }
+    if (req.body?.location) { values.push(String(req.body.location)); clauses.push(`location = $${values.length}`); }
+    if (req.body?.enumerator) { values.push(String(req.body.enumerator)); clauses.push(`enumerator_name = $${values.length}`); }
+    const responseResult = await query(`SELECT id, project_id, enumerator_name, location, answers, latitude, longitude, gps_accuracy, survey_started_at, survey_ended_at, survey_duration_seconds, submitted_at FROM survey_responses WHERE ${clauses.join(' AND ')} ORDER BY id`, values);
+    const report = validateResponses({ projectId, questions, responses: responseResult.rows, rules });
+    const output = { ...report, projectId, evaluatedAt: new Date().toISOString(), filters: { dateFrom: req.body?.dateFrom || '', dateTo: req.body?.dateTo || '', location: req.body?.location || '', enumerator: req.body?.enumerator || '' }, findings: report.findings.slice(0, 5000), findingsTruncated: report.findings.length > 5000 };
+    const format = String(req.body?.format || 'json').toLowerCase();
+    if (format === 'csv' || format === 'xlsx') {
+      const rows = output.findings.map((item) => ({ finding_id: item.findingId, response_id: item.responseId, question_id: item.questionId || '', rule_id: item.ruleId, category: item.category, severity: item.severity, observed_value: typeof item.observedValue === 'object' ? JSON.stringify(item.observedValue) : item.observedValue ?? '', expected: typeof item.expected === 'object' ? JSON.stringify(item.expected) : item.expected ?? '', explanation: item.explanation }));
+      if (format === 'csv') { res.type('text/csv').attachment(`surveyos-quality-${projectId}.csv`).send(stringify(rows, { header: true, escape_formulas: true })); return; }
+      const workbook = new ExcelJS.Workbook(); const sheet = workbook.addWorksheet('Findings'); sheet.columns = Object.keys(rows[0] || { finding_id: '', response_id: '' }).map((key) => ({ header: key, key })); rows.forEach((row) => sheet.addRow(row));
+      res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(`surveyos-quality-${projectId}.xlsx`); await workbook.xlsx.write(res); res.end(); return;
+    }
+    res.json(output);
   } catch (error) { next(error); }
 });
 

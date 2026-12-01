@@ -2584,6 +2584,10 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
   const [selectedProjectIds, setSelectedProjectIds] = useState([]);
   const [projectWorkspaceTab, setProjectWorkspaceTab] = useState(isInitialSurveyDesigner ? 'form' : 'summary');
   const [projectDataTab, setProjectDataTab] = useState('table');
+  const [qualityQuestions, setQualityQuestions] = useState([]);
+  const [qualityRules, setQualityRules] = useState([]);
+  const [qualityReport, setQualityReport] = useState(null);
+  const [qualityWorking, setQualityWorking] = useState(false);
   const [projectSettingsTab, setProjectSettingsTab] = useState('general');
   const [filters, setFilters] = useState({ enumerator: '', location: '', dateFrom: '', dateTo: '' });
   const [appliedFilters, setAppliedFilters] = useState(filters);
@@ -2791,6 +2795,34 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
     });
   }
 
+  async function loadQualityQuestions(projectId = selectedProject?.id) {
+    if (!projectId) return;
+    const response = await fetch(`${apiBase}/api/quality/questions?projectId=${encodeURIComponent(projectId)}`, { headers: authHeaders });
+    if (response.status === 401) return onLogout();
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || 'Unable to load quality rules.');
+    setQualityQuestions(payload.questions || []);
+    setQualityRules(payload.defaultRules || []);
+  }
+
+  async function runQualityValidation() {
+    if (!selectedProject?.id) return;
+    setQualityWorking(true);
+    try {
+      const response = await fetch(`${apiBase}/api/quality/validate`, { method: 'POST', headers: { ...authHeaders, 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: selectedProject.id, rules: qualityRules }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Unable to run validation.');
+      setQualityReport(payload);
+      setStatus(`Validation complete: ${payload.totalIssueOccurrences} finding${payload.totalIssueOccurrences === 1 ? '' : 's'}.`);
+    } catch (error) { setStatus(error.message); } finally { setQualityWorking(false); }
+  }
+
+  async function downloadQualityReport(projectId, rules, format) {
+    const response = await fetch(`${apiBase}/api/quality/validate`, { method: 'POST', headers: { ...authHeaders, 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId, rules, format }) });
+    if (!response.ok) { setStatus('Unable to export quality findings.'); return; }
+    const blob = await response.blob(); const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `surveyos-quality-${projectId}.${format === 'xlsx' ? 'xlsx' : 'csv'}`; anchor.click(); URL.revokeObjectURL(url);
+  }
+
   async function loadDashboard() {
     if (!isPortfolioSection && !selectedProject) return;
     setLoading(true);
@@ -2901,6 +2933,10 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
     if (activeAdminSection === 'projectWorkspace' && projectWorkspaceTab === 'data' && projectDataTab === 'cleanup' && selectedProject?.id) {
       loadClearDataBackups(selectedProject.id);
     }
+  }, [activeAdminSection, projectWorkspaceTab, projectDataTab, selectedProject?.id]);
+
+  useEffect(() => {
+    if (activeAdminSection === 'projectWorkspace' && projectWorkspaceTab === 'data' && projectDataTab === 'quality' && selectedProject?.id) loadQualityQuestions(selectedProject.id).catch((error) => setStatus(error.message));
   }, [activeAdminSection, projectWorkspaceTab, projectDataTab, selectedProject?.id]);
 
   useEffect(() => {
@@ -3843,6 +3879,7 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
                       ['reports', 'Reports', <BarChart3 size={21} />],
                       ['gallery', 'Gallery', <ImageIcon size={21} />],
                       ['downloads', 'Downloads', <Download size={21} />],
+                      ['quality', 'Quality', <ShieldCheck size={21} />],
                       ['cleanup', 'Cleanup', <Trash2 size={21} />],
                       ['map', 'Map', <MapPin size={21} />]
                     ].map(([tab, label, icon]) => (
@@ -3980,6 +4017,20 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
                             </table>
                           </div>
                         </div>
+                      </div>
+                    )}
+
+                    {projectDataTab === 'quality' && (
+                      <div className="quality-intelligence-workspace">
+                        <div className="panel quality-intelligence-head">
+                          <div><p className="eyebrow">Read-only validation</p><h2>Data Quality Intelligence</h2><p>Evaluate authorised responses against the current in-session rule configuration. Source responses are never changed.</p></div>
+                          <button className="primary" onClick={runQualityValidation} disabled={qualityWorking || !qualityRules.length}><ShieldCheck size={17} /> {qualityWorking ? 'Running...' : 'Run validation'}</button>
+                        </div>
+                        <div className="quality-intelligence-grid">
+                          <div className="panel"><span className="eyebrow">Rule library</span><h3>{qualityRules.length} active rules</h3><div className="quality-rule-list">{qualityRules.map((rule, index) => <label className="quality-rule-row" key={rule.id}><input type="checkbox" checked={rule.enabled !== false} onChange={(event) => setQualityRules((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, enabled: event.target.checked } : item))} /><span><strong>{rule.name}</strong><small>{rule.category} · {rule.severity}</small></span></label>)}</div><p className="muted">Default rules are derived from the questionnaire. Additional supported rule configurations can be imported through the API JSON contract.</p></div>
+                          <div className="panel"><span className="eyebrow">Execution summary</span><h3>{qualityReport ? `${qualityReport.totalIssueOccurrences} findings` : 'Not run yet'}</h3>{qualityReport ? <div className="quality-kpi-grid"><div><strong>{qualityReport.responsesEvaluated}</strong><span>Evaluated</span></div><div><strong>{qualityReport.distinctResponsesWithFindings}</strong><span>Responses with findings</span></div><div><strong>{qualityReport.responsesWithoutFindings}</strong><span>Without findings</span></div></div> : <p className="muted">Run validation to calculate actual project findings.</p>}</div>
+                        </div>
+                        <div className="panel"><div className="section-title"><div><span className="eyebrow">Findings workspace</span><h3>Validation findings</h3></div>{qualityReport && <><button className="secondary compact-button" onClick={() => downloadQualityReport(selectedProject.id, qualityRules, 'csv')}><Download size={15} /> CSV</button><button className="secondary compact-button" onClick={() => downloadQualityReport(selectedProject.id, qualityRules, 'xlsx')}><Download size={15} /> Excel</button></>}</div>{qualityReport?.findings?.length ? <div className="p2b-table-wrap"><table className="p2b-table"><thead><tr><th>Response</th><th>Question</th><th>Category</th><th>Severity</th><th>Expected</th><th>Explanation</th></tr></thead><tbody>{qualityReport.findings.map((finding) => <tr key={finding.findingId}><td>{finding.responseId}</td><td>{qualityQuestions.find((question) => String(question.id) === String(finding.questionId))?.label || '-'}</td><td>{finding.category}</td><td>{finding.severity}</td><td>{typeof finding.expected === 'object' ? JSON.stringify(finding.expected) : finding.expected}</td><td>{finding.explanation}</td></tr>)}</tbody></table></div> : <div className="empty-state-panel"><ShieldCheck size={32} /><p>{qualityReport ? 'No findings for the selected configuration.' : 'Run validation to inspect findings.'}</p></div>}</div>
                       </div>
                     )}
 

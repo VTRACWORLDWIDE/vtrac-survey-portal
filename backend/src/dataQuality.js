@@ -74,14 +74,21 @@ function compare(left, operator, right) {
   return left !== right;
 }
 
-export function validateResponses({ projectId, questions, responses, rules }) {
+export function validateResponses({ projectId, questions, responses, rules, maxFindings = 1000 }) {
   const configuredRules = validateRuleConfiguration(rules, questions).filter((rule) => rule.enabled);
   const questionMap = new Map(questions.map((question) => [String(question.id), question]));
   const findings = [];
   const evaluated = new Set();
+  const bySeverity = {}; const byCategory = {}; const byQuestion = {}; const enumeratorFindings = new Map(); const enumeratorAffected = new Map();
   const add = (rule, response, questionId, observed, expected, explanation, category) => {
     evaluated.add(String(response.id));
-    findings.push(finding(rule, response, questionId, observed, expected, explanation, category));
+    const item = finding(rule, response, questionId, observed, expected, explanation, category);
+    if (findings.length < Math.max(0, Number(maxFindings))) findings.push(item);
+    bySeverity[item.severity] = (bySeverity[item.severity] || 0) + 1;
+    byCategory[item.category] = (byCategory[item.category] || 0) + 1;
+    const questionKey = item.questionId || '(response)'; byQuestion[questionKey] = (byQuestion[questionKey] || 0) + 1;
+    const owner = response.enumerator_name || '(Unattributed)'; const summary = enumeratorFindings.get(owner) || { findings: 0, categories: {} }; summary.findings += 1; summary.categories[item.category] = (summary.categories[item.category] || 0) + 1; enumeratorFindings.set(owner, summary);
+    const affected = enumeratorAffected.get(owner) || new Set(); affected.add(String(response.id)); enumeratorAffected.set(owner, affected);
   };
 
   for (const response of responses) {
@@ -146,25 +153,15 @@ export function validateResponses({ projectId, questions, responses, rules }) {
     }
   }
 
-  const bySeverity = {}; const byCategory = {}; const byQuestion = {}; const byEnumerator = new Map(); const responseEnumerator = new Map(responses.map((response) => [String(response.id), response.enumerator_name || '(Unattributed)']));
-  for (const response of responses) byEnumerator.set(response.enumerator_name || '(Unattributed)', { enumerator: response.enumerator_name || '(Unattributed)', evaluated: (byEnumerator.get(response.enumerator_name || '(Unattributed)')?.evaluated || 0) + 1, affected: 0, findings: 0, categories: {} });
-  for (const item of findings) {
-    bySeverity[item.severity] = (bySeverity[item.severity] || 0) + 1;
-    byCategory[item.category] = (byCategory[item.category] || 0) + 1;
-    const question = item.questionId || '(response)'; byQuestion[question] = (byQuestion[question] || 0) + 1;
-    const owner = responseEnumerator.get(item.responseId) || '(Unattributed)';
-    const summary = byEnumerator.get(owner) || { enumerator: owner, evaluated: 0, affected: 0, findings: 0, categories: {} };
-    summary.findings += 1; summary.categories[item.category] = (summary.categories[item.category] || 0) + 1; byEnumerator.set(owner, summary);
-  }
-  const affectedByEnumerator = new Map(); findings.forEach((item) => { const key = responseEnumerator.get(item.responseId) || '(Unattributed)'; const set = affectedByEnumerator.get(key) || new Set(); set.add(item.responseId); affectedByEnumerator.set(key, set); });
-  for (const [key, summary] of byEnumerator) summary.affected = affectedByEnumerator.get(key)?.size || 0;
+  const byEnumerator = new Map(); for (const response of responses) { const key = response.enumerator_name || '(Unattributed)'; const metrics = enumeratorFindings.get(key) || { findings: 0, categories: {} }; byEnumerator.set(key, { enumerator: key, evaluated: (byEnumerator.get(key)?.evaluated || 0) + 1, affected: enumeratorAffected.get(key)?.size || 0, findings: metrics.findings, categories: metrics.categories }); }
   const standardisation = [];
   for (const question of questions.filter((item) => ['text', 'textarea', 'select', 'radio'].includes(item.type))) {
     const counts = new Map();
     for (const response of responses) for (const value of values(response.answers?.[question.id])) { const key = normalise(value); const entry = counts.get(key) || { standard: value.trim(), values: new Map(), count: 0 }; entry.values.set(value.trim(), (entry.values.get(value.trim()) || 0) + 1); entry.count += 1; counts.set(key, entry); }
     for (const entry of counts.values()) if (entry.values.size > 1) { const proposed = [...entry.values.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0]; standardisation.push({ questionId: String(question.id), questionLabel: question.label, originalValues: [...entry.values.entries()].map(([value, count]) => ({ value, count })), proposedStandard: proposed, affectedResponses: entry.count, reason: 'case/whitespace-normalised equivalent values', similarity: 'normalised exact match' }); }
   }
-  return { rules: configuredRules, findings, responsesEvaluated: responses.length, distinctResponsesWithFindings: evaluated.size, totalIssueOccurrences: findings.length, responsesWithoutFindings: Math.max(responses.length - evaluated.size, 0), unsupportedRules: [], bySeverity, byCategory, byQuestion, enumeratorSummary: [...byEnumerator.values()].map((item) => ({ ...item, affectedRate: item.evaluated ? Number(((item.affected / item.evaluated) * 100).toFixed(2)) : 0 })), standardisation };
+  const totalIssueOccurrences = Object.values(bySeverity).reduce((sum, count) => sum + count, 0);
+  return { rules: configuredRules, findings, findingsTruncated: findings.length < totalIssueOccurrences, responsesEvaluated: responses.length, distinctResponsesWithFindings: evaluated.size, totalIssueOccurrences, responsesWithoutFindings: Math.max(responses.length - evaluated.size, 0), unsupportedRules: [], bySeverity, byCategory, byQuestion, enumeratorSummary: [...byEnumerator.values()].map((item) => ({ ...item, affectedRate: item.evaluated ? Number(((item.affected / item.evaluated) * 100).toFixed(2)) : 0 })), standardisation };
 }
 
 export function defaultQualityRules(questions) {

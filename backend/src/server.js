@@ -44,6 +44,8 @@ const enterprisePreviewUsers = new Set(
 );
 const defaultProjectSlug = 'bengaluru-second-airport-feasibility';
 const componentModes = new Set(['off', 'optional', 'mandatory']);
+let qualityValidationInFlight = 0;
+const qualityValidationConcurrencyLimit = Math.max(1, Number(process.env.QUALITY_VALIDATION_CONCURRENCY_LIMIT || 2));
 const defaultComponentPolicy = {
   airportLocationFlow: 'off',
   gps: 'off',
@@ -1080,7 +1082,14 @@ app.get('/api/quality/questions', requireAdmin, requireAnyAdminPermission('quali
   } catch (error) { next(error); }
 });
 
-app.post('/api/quality/validate', requireAdmin, requireAnyAdminPermission('quality.manage'), async (req, res, next) => {
+function limitQualityValidationConcurrency(req, res, next) {
+  if (qualityValidationInFlight >= qualityValidationConcurrencyLimit) return res.status(429).json({ error: 'Quality validation capacity is busy. Retry shortly.', retryAfterSeconds: 2, limit: qualityValidationConcurrencyLimit });
+  qualityValidationInFlight += 1;
+  res.once('finish', () => { qualityValidationInFlight = Math.max(0, qualityValidationInFlight - 1); });
+  next();
+}
+
+app.post('/api/quality/validate', requireAdmin, requireAnyAdminPermission('quality.manage'), limitQualityValidationConcurrency, async (req, res, next) => {
   try {
     const projectId = String(req.body?.projectId || '');
     if (!projectId || !adminCanAccessProject(req.admin, projectId)) return res.status(403).json({ error: 'This project is not assigned to your account.' });
@@ -1094,12 +1103,13 @@ app.post('/api/quality/validate', requireAdmin, requireAnyAdminPermission('quali
     if (req.body?.location) { values.push(String(req.body.location)); clauses.push(`location = $${values.length}`); }
     if (req.body?.enumerator) { values.push(String(req.body.enumerator)); clauses.push(`enumerator_name = $${values.length}`); }
     const responseResult = await query(`SELECT id, project_id, enumerator_name, location, answers, latitude, longitude, gps_accuracy, survey_started_at, survey_ended_at, survey_duration_seconds, submitted_at FROM survey_responses WHERE ${clauses.join(' AND ')} ORDER BY id`, values);
-    const report = validateResponses({ projectId, questions, responses: responseResult.rows, rules });
+    const format = String(req.body?.format || 'json').toLowerCase();
+    const requestedPage = Math.max(Number(req.body?.page || 1), 1); const requestedPageSize = Math.min(Math.max(Number(req.body?.pageSize || 100), 1), 500);
+    const report = validateResponses({ projectId, questions, responses: responseResult.rows, rules, maxFindings: format === 'csv' || format === 'xlsx' ? 250000 : requestedPage * requestedPageSize });
     const requestedSeverity = String(req.body?.severity || ''); const requestedCategory = String(req.body?.category || ''); const search = String(req.body?.search || '').toLowerCase();
     const filteredFindings = report.findings.filter((item) => (!requestedSeverity || item.severity === requestedSeverity) && (!requestedCategory || item.category === requestedCategory) && (!search || `${item.responseId} ${item.ruleId} ${item.explanation}`.toLowerCase().includes(search)));
-    const pageSize = Math.min(Math.max(Number(req.body?.pageSize || 100), 1), 500); const page = Math.max(Number(req.body?.page || 1), 1); const pageStart = (page - 1) * pageSize;
-    const output = { ...report, projectId, evaluatedAt: new Date().toISOString(), filters: { dateFrom: req.body?.dateFrom || '', dateTo: req.body?.dateTo || '', location: req.body?.location || '', enumerator: req.body?.enumerator || '', severity: requestedSeverity, category: requestedCategory, search }, findings: filteredFindings.slice(pageStart, pageStart + pageSize), findingPagination: { page, pageSize, total: filteredFindings.length, totalPages: Math.ceil(filteredFindings.length / pageSize) }, findingsTruncated: filteredFindings.length > 5000 };
-    const format = String(req.body?.format || 'json').toLowerCase();
+    const pageSize = requestedPageSize; const page = requestedPage; const pageStart = (page - 1) * pageSize;
+    const output = { ...report, projectId, evaluatedAt: new Date().toISOString(), filters: { dateFrom: req.body?.dateFrom || '', dateTo: req.body?.dateTo || '', location: req.body?.location || '', enumerator: req.body?.enumerator || '', severity: requestedSeverity, category: requestedCategory, search }, findings: filteredFindings.slice(pageStart, pageStart + pageSize), findingPagination: { page, pageSize, total: filteredFindings.length, totalPages: Math.ceil(filteredFindings.length / pageSize) }, findingsTruncated: Boolean(report.findingsTruncated || filteredFindings.length > 250000) };
     if (format === 'csv' || format === 'xlsx') {
       const rows = filteredFindings.map((item) => ({ finding_id: item.findingId, response_id: item.responseId, question_id: item.questionId || '', rule_id: item.ruleId, category: item.category, severity: item.severity, observed_value: typeof item.observedValue === 'object' ? JSON.stringify(item.observedValue) : item.observedValue ?? '', expected: typeof item.expected === 'object' ? JSON.stringify(item.expected) : item.expected ?? '', explanation: item.explanation }));
       if (format === 'csv') { res.type('text/csv').attachment(`surveyos-quality-${projectId}.csv`).send(stringify(rows, { header: true, escape_formulas: true })); return; }

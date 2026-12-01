@@ -40,4 +40,13 @@ describe('P3B.1 read-only data quality engine', () => {
     expect(result.findings.some((item) => item.category === 'duplicate')).toBe(true);
     expect(responses).toHaveLength(4);
   });
+
+  it('bounds retained finding detail while preserving exact totals', () => {
+    const repeated = Array.from({ length: 20 }, (_, index) => ({ id: index + 10, project_id: 9, enumerator_name: 'A', answers: { 1: 'bad' } }));
+    const result = validateResponses({ projectId: '9', questions, responses: repeated, maxFindings: 3, rules: [{ id: 'numeric-age', category: 'numeric', questionId: '1', severity: 'error' }] });
+    expect(result.findings).toHaveLength(3);
+    expect(result.totalIssueOccurrences).toBe(20);
+    expect(result.findingsTruncated).toBe(true);
+    expect(result.distinctResponsesWithFindings).toBe(20);
+  });
 });

@@ -1,3 +1,3 @@
 # P3A dynamic chart builder
 
-The current checkpoint exposes the cross-tab configuration surface and analytical table. Chart-builder configuration, compatible chart-type validation, heatmap rendering, and chart export controls are intentionally pending the next implementation slice.
+The current checkpoint exposes a functional configuration surface for title, supported preview types, dimensions, measure, and top-N. Analytical table, horizontal-bar-style, stacked-bar-style, and donut-preview presentations use the same server result. Line, histogram, and scatter controls remain visibly disabled until their required temporal or numeric contracts are implemented.

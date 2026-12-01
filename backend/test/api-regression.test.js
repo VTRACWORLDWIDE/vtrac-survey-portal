@@ -180,4 +180,24 @@ describe('response, reporting, and export regression', () => {
     expect(sheet.rowCount - 1).toBe(2106);
     expect(sheet.getRow(2).getCell(1).value).toBeTruthy();
   });
+
+  it('protects cross-tab analytics and reconciles analytical exports', async () => {
+    const rowQuestionId = project.questions.find((question) => question.type === 'select' || question.type === 'radio')?.id;
+    const columnQuestionId = project.questions.find((question) => question.id !== rowQuestionId && (question.type === 'select' || question.type === 'radio'))?.id;
+    const unauthorized = await request(app).get('/api/analytics/crosstab').query({ projectId: project.id, rowQuestionId, columnQuestionId });
+    expect(unauthorized.status).toBe(401);
+    const invalid = await request(app).get('/api/analytics/crosstab').set('Authorization', `Bearer ${token}`).query({ projectId: project.id, rowQuestionId: 'not_a_question', columnQuestionId });
+    expect(invalid.status).toBe(400);
+    const table = await request(app).get('/api/analytics/crosstab').set('Authorization', `Bearer ${token}`).query({ projectId: project.id, rowQuestionId, columnQuestionId, measure: 'rowPercentage' });
+    expect(table.status).toBe(200);
+    expect(table.body.crossTab.grandTotal).toBeGreaterThan(2000);
+    const csv = await request(app).get('/api/analytics/crosstab').set('Authorization', `Bearer ${token}`).query({ projectId: project.id, rowQuestionId, columnQuestionId, format: 'csv' });
+    expect(csv.status).toBe(200);
+    expect(csv.text).toContain(project.questions.find((question) => question.id === rowQuestionId).label);
+    const xlsx = await request(app).get('/api/analytics/crosstab').set('Authorization', `Bearer ${token}`).query({ projectId: project.id, rowQuestionId, columnQuestionId, format: 'xlsx' }).buffer(true).parse((response, callback) => { const chunks = []; response.on('data', (chunk) => chunks.push(chunk)); response.on('end', () => callback(null, Buffer.concat(chunks))); });
+    expect(xlsx.status).toBe(200);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(xlsx.body);
+    expect(workbook.getWorksheet('Metadata').getCell('B5').value).toBeGreaterThan(2000);
+  });
 });

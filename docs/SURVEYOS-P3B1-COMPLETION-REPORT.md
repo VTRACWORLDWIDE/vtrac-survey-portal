@@ -23,3 +23,19 @@ Full browser interaction coverage, all export reconciliation, 22-screen visual e
 | Full CSV/XLSX reconciliation | Partially verified | HTTP 200 and payload measurements captured | Independent row/content reconciliation remains |
 | 24-screen visual package | Blocked | Only actual captured screen included | Missing screens are explicitly not fabricated |
 | P3B.2 architecture | Prepared for review | Existing proposal documents retained | No migration or persistence implemented |
+
+## API stability closure addendum (2026-12-01)
+
+The outstanding desktop browser failure was reproduced in the isolated environment and traced to the Playwright navigation contract: the test entered Enterprise Preview and then looked for the legacy project's `Data` tab. Enterprise Preview intentionally exposes project-level Analytics/Responses, while the P3B.1 Quality workspace is available through the legacy Projects table. No API process failure was observed during the corrected reproduction; the local API remained available while the browser workflow ran.
+
+The browser workflow now follows the implemented legacy navigation and passed three consecutive times. Each run covered the desktop quality workspace (rule creation, read-only validation, findings rendering, screenshot and horizontal-overflow assertion) and the mobile enterprise shell (responsive layout and horizontal-overflow assertion): **2 tests passed per run, 6/6 tests passed overall**.
+
+Final local verification for this checkpoint:
+
+- Backend regression and security suite: **5 files, 28 tests passed**.
+- Frontend production build: **passed**; Vite emitted only the existing chunk-size advisory.
+- Browser stability workflow: **3 consecutive runs, 6/6 tests passed**.
+- Browser evidence: `docs/evidence/p3b1/01-quality-overview.png`, `02-quality-results.png`, and `03-quality-mobile.png`.
+- Isolation: local synthetic PostgreSQL only; no production database, infrastructure, questionnaire, deployment, remote push, merge, or migration was used.
+
+The earlier acceptance gaps remain authoritative: grouped numeric analytics, actual benchmark evidence, security verification, and browser stability are documented; any capabilities not implemented by the existing P3A/P3B scope remain explicitly deferred rather than inferred from this stability closure.

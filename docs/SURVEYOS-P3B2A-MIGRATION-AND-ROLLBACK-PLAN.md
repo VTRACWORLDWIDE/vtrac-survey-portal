@@ -6,6 +6,8 @@ Additive tables: `questionnaire_versions`, `quality_rules`, `quality_rule_versio
 
 ## Ordering
 
+First establish `schema_migrations(version primary key, checksum, applied_at, execution_ms, success)` and a PostgreSQL advisory lock. Baseline the current runtime-created schema in an isolated database; startup must fail closed when the required version is absent. During transition, runtime DDL is compatibility-only behind a flag and is retired after all environments report the baseline. Additive migrations are checksum-verified and idempotent where safe.
+
 1. Establish a versioned migration runner and baseline existing runtime schema in a non-production environment.
 2. Add questionnaire/version tables and constraints.
 3. Add rules/executions/findings.
@@ -15,6 +17,8 @@ Additive tables: `questionnaire_versions`, `quality_rules`, `quality_rule_versio
 7. Pilot read-only validation, then proposals, then maker-checker overlays.
 
 Create large indexes concurrently where supported; avoid a long transaction. Preflight actual table sizes, lock waits, WAL, connection pool and backup duration before production. Existing runtime initialisation is a compatibility risk and must not race a future migration runner.
+
+Existing-table modifications are limited to nullable `survey_responses.questionnaire_version_id` and prerequisite owner-key uniqueness/indexes. They are additive but may lock while validating existing rows; use staged validation where appropriate and create indexes concurrently. No response values are transformed. Migration failure releases the advisory lock, records failure, and is retried only after checksum correction.
 
 ## Rollback
 

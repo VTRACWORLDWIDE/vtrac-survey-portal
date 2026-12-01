@@ -38,6 +38,21 @@ category_mappings(id uuid pk, project_id bigint not null, questionnaire_version_
 quality_audit_events(id bigserial pk, organisation_id bigint not null, project_id bigint,
  actor text not null, event_type text not null, target_type text not null, target_id text not null,
  correlation_id uuid, previous_state jsonb, new_state jsonb, reason text, created_at timestamptz not null)
+response_source_evidence(id uuid pk, response_id bigint unique fk, project_id bigint not null,
+ questionnaire_version_id uuid nullable fk, evidence_kind text not null, source_payload jsonb not null,
+ source_hash text not null, captured_at timestamptz not null, provenance_status text not null,
+ retained_until timestamptz, deletion_authorization text)
 ```
 
-Recommended indexes: `(project_id,created_at desc)` on executions, `(response_id,status)` on findings/proposals, `(project_id,status,created_at desc)` on batches, `(proposal_id,reviewed_at desc)` on reviews, partial active overlay `(response_id,question_key)`, mappings by `(project_id,question_key,status)`, and audit `(project_id,created_at desc)` plus `(target_type,target_id,created_at desc)`. Use `RESTRICT` for historical FKs and no cascade to source responses.
+Review-only SQL, not executed:
+
+```sql
+CREATE UNIQUE INDEX uq_active_correction_target
+ON correction_proposals(response_id, COALESCE(question_key, '__ROW__'))
+WHERE status IN ('draft','submitted','under_review','pending_clarification');
+CREATE UNIQUE INDEX uq_active_overlay_target
+ON response_value_overlays(response_id, COALESCE(question_key, '__ROW__'))
+WHERE reversed_at IS NULL;
+```
+
+Approved/rejected proposals are excluded from active uniqueness. The expression makes nullable row-level targets explicit. Existing responses are `unknown` unless independent audit evidence supports a recoverable baseline; current values are never labelled verified originals. Add unique owner keys such as `survey_projects(id,organisation_id,workspace_id)` and composite FKs from new project-scoped tables; redundant ownership columns alone do not provide isolation. Use `RESTRICT` for historical FKs and no cascade to source responses.

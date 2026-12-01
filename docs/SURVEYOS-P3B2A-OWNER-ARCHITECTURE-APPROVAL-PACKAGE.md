@@ -44,7 +44,7 @@ Use `CHECK` constraints for state enums, JSON shape validation at API boundary, 
 
 ## Effective value resolution
 
-Default reads return source values. A validated analytical/export request may set `overlay_mode=approved`; resolution is `COALESCE(active approved overlay, source value)`, with questionnaire version and project scope checked. A `source`, `approved`, or `comparison` mode must be explicit and logged. Reversal closes the overlay and creates a new audit event; it never deletes the proposal or rewrites the source row.
+Default reads return source values. A validated analytical/export request may set `overlay_mode=approved`; the resolver first checks whether an active overlay exists, then applies its explicit `replace` or `remove` operation, otherwise returns the source state. Missing field, JSON null, SQL NULL, empty string, zero, false and empty array are distinct. No truthiness or COALESCE fallback is used. The mode is explicit and logged, and the value is validated against the applicable immutable question definition. Reversal closes the active revision and creates an audit event; it never deletes the proposal or rewrites the source row.
 
 ## Lifecycle and concurrency
 
@@ -77,3 +77,20 @@ Design target: 100,000 responses/project, multiple active projects, large findin
 ## Evidence and boundaries
 
 This package is based on source inspection only. No production database/infrastructure was accessed, no migration SQL was executed, and no application functionality was implemented. Full supporting detail is in the companion P3B2A documents in `docs/`.
+
+## Amendment-resolution matrix
+
+| Amendment | Previous issue | Revised decision | Affected surface | Remaining limitation / owner decision |
+|---|---|---|---|---|
+| Original preservation | PUT/clear-delete could obscure baseline | Add source evidence/hash at intake; legacy rows remain unknown or audit-recoverable | response evidence, intake, clear/restore | Approve legacy edit/delete restrictions |
+| Questionnaire identity | Mutable questions lack historical meaning | New responses reference immutable published versions; unknown legacy versions stay unknown | versions and response intake | Block unprovable corrections |
+| Proposal uniqueness | Historical approvals could block future work | Active pending proposals and active overlays use separate partial indexes | proposals/overlays | Preflight index locks |
+| Effective values | COALESCE conflated null/missing/empty | Explicit presence plus replace/remove operations | overlay readers/exports | Overlay mode must be explicit |
+| Reversal | No sequential revision model | Append revisions; reverse to prior approved revision or baseline | proposals/reviews/overlays | Stale reversal returns 409 |
+| Ownership | Redundant columns could drift | Composite owner keys/FKs plus server scope checks | all new entities/APIs | Add owner-key indexes |
+| Permissions | Broad roles risk raw-data exposure | Internal-only initial workflow; clients/vendors get no correction access | correction routes | Restrict sensitive fields/projects |
+| Bulk corrections | New records could be swept into old approval | Frozen affected-record manifest/hash and per-row conflicts | batches/bulk review | Prospective automation deferred |
+| Migration authority | Runtime DDL lacks history/locking | Baseline, migration history/advisory lock, retire runtime DDL | migration runner | Production metrics prerequisite |
+| Retention/storage | 300 MB example could be mistaken for bound | Class-specific configurable policies and scenario ranges | evidence/findings/audit/exports | Owner approves retention |
+
+P3B.2B remains blocked until the owner approves evidence retention, legacy restrictions, version-unknown policy, internal assignments, sensitive-field eligibility, retention classes, and migration cutover.

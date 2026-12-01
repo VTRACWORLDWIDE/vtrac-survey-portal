@@ -17,6 +17,8 @@ Implemented the minimum analytical standardisation foundation:
 - Project access checks and narrow standardisation permissions.
 - Original versus standardised preview endpoint and workspace.
 - Standardised cross-tab API mode with mapping revision metadata.
+- Shared `original`/`standardised` mode in question analytics and Analytics Studio, with original as the default.
+- Standardised cross-tab CSV/XLSX metadata includes analytical mode while raw-response exports remain unchanged.
 - Multi-select de-duplication after exact mapping.
 - Review-only additive migration with migration history table and advisory lock.
 
@@ -43,6 +45,7 @@ Tables: `schema_migrations`, `analytical_mapping_sets`, and `analytical_category
 - Existing raw-response regression and Excel metadata compatibility: passed.
 - Source-response modification check: implementation performs no response update/delete.
 - Migration fresh/repeat verification: passed.
+- Question analytics and Analytics Studio integration: compile-verified; shared resolver wired for categorical question analytics and cross-tabs.
 
 ## Security verification
 
@@ -60,6 +63,8 @@ The following are not yet evidenced and must be completed before declaring P3B.2
 4. Independent export reconciliation and spreadsheet formula-injection tests for the new standardised outputs.
 5. Actual visual-review screenshots and consolidated visual-review package.
 6. Representative 3,080, 10,000 and 100,000-response performance measurements.
+
+No visual screenshots, PDF, gallery ZIP or screenshot manifest are claimed in this checkpoint because an actual browser capture run has not been completed.
 
 These gaps are evidence/acceptance work, not permission to expand into individual response correction governance.
 

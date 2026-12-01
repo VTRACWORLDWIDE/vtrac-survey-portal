@@ -1023,7 +1023,7 @@ app.get('/api/dashboard', requireAdmin, requireAnyAdminPermission('platform.over
 app.get('/api/analytics/questions', requireAdmin, requireAnyAdminPermission('analytics.view', 'responses.view'), async (req, res, next) => {
   try {
     const filters = buildFilters(req.query, assignedProjectIdsForAdmin(req.admin));
-    res.json({ analytics: await loadQuestionAnalytics(filters) });
+    res.json({ analytics: await loadQuestionAnalytics(filters, 20, req.query.analyticalMode === 'standardised' ? 'standardised' : 'original') });
   } catch (error) {
     next(error);
   }
@@ -3446,7 +3446,7 @@ function buildFilters(queryParams, assignedProjectIds = null) {
   };
 }
 
-async function loadQuestionAnalytics(filters, topN = 20) {
+async function loadQuestionAnalytics(filters, topN = 20, analyticalMode = 'original') {
   const [questionResult, responseResult] = await Promise.all([
     query(
       `SELECT project_id, question_key, label, type, options, required, sort_order
@@ -3474,13 +3474,20 @@ async function loadQuestionAnalytics(filters, topN = 20) {
   const output = [];
   for (const question of questionResult.rows) {
     const rows = rowsByProject.get(String(question.project_id)) || [];
+    let analyticalRows = rows;
+    let mappingRevision = null;
+    if (analyticalMode === 'standardised') {
+      const mapping = await loadPublishedStandardisation(question.project_id, question.question_key);
+      analyticalRows = rows.map((row) => ({ ...row, answers: applyPublishedMapping(row.answers, question.question_key, mapping) }));
+      mappingRevision = mapping?.revision_no || null;
+    }
     const result = aggregateQuestions([{
       id: question.question_key,
       label: question.label,
       type: question.type,
       options: Array.isArray(question.options) ? question.options : []
-    }], rows, { topN })[0];
-    output.push({ projectId: String(question.project_id), label: question.label, required: question.required, ...result });
+    }], analyticalRows, { topN })[0];
+    output.push({ projectId: String(question.project_id), label: question.label, required: question.required, analyticalMode, mappingRevision, ...result });
   }
 
   const validCoordinates = responseResult.rows.filter((row) => Number.isFinite(Number(row.latitude)) && Number.isFinite(Number(row.longitude)));
@@ -3492,7 +3499,7 @@ async function loadQuestionAnalytics(filters, topN = 20) {
     missing: responseResult.rows.filter((row) => row.latitude === null && row.longitude === null).length,
     accuracyRecorded: responseResult.rows.filter((row) => row.gps_accuracy !== null).length
   };
-  return { questions: output, gps, responseCount: responseResult.rows.length, aggregationLimit: null, source: 'authorised database-filtered response set' };
+  return { questions: output, gps, responseCount: responseResult.rows.length, analyticalMode, aggregationLimit: null, source: 'authorised database-filtered response set' };
 }
 
 function buildClientFilters(queryParams) {

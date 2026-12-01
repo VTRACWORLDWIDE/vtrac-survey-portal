@@ -36,6 +36,7 @@ const clientPassword = process.env.CLIENT_PASSWORD || 'client123';
 const tokenSecret = process.env.ADMIN_TOKEN_SECRET || 'change-this-local-secret';
 const defaultStaffPassword = process.env.STAFF_DEFAULT_PASSWORD || 'password';
 const enterprisePreviewEnabled = String(process.env.SURVEYOS_ENTERPRISE_PREVIEW_ENABLED || 'false').toLowerCase() === 'true';
+const analyticalStandardisationEnabled = String(process.env.SURVEYOS_ANALYTICAL_STANDARDISATION_ENABLED || 'false').toLowerCase() === 'true';
 const enterprisePreviewUsers = new Set(
   String(process.env.SURVEYOS_ENTERPRISE_PREVIEW_USERS || '')
     .split(',')
@@ -88,18 +89,23 @@ const phaseOnePermissions = [
   { key: 'users.manage', group: 'Access', label: 'Create internal users and assign roles' },
   { key: 'vendors.manage', group: 'Operations', label: 'Manage field vendors' },
   { key: 'analytics.view', group: 'Analytics', label: 'View reports and dashboards' },
+  { key: 'standardisation.view', group: 'Analytics', label: 'View analytical standardisation' },
+  { key: 'standardisation.manage', group: 'Analytics', label: 'Manage analytical mappings' },
+  { key: 'standardisation.publish', group: 'Analytics', label: 'Publish analytical mappings' },
+  { key: 'standardisation.reverse', group: 'Analytics', label: 'Reverse analytical mappings' },
+  { key: 'standardisation.export', group: 'Analytics', label: 'Export standardised analytics' },
   { key: 'audit.view', group: 'Governance', label: 'View audit activity' }
 ];
 const phaseOneRoles = [
   { key: 'platformSuperAdmin', name: 'Platform Super Admin', scope: 'platform', description: 'Full platform, tenant, RBAC, and system administration.', permissions: ['*'] },
-  { key: 'organisationOwner', name: 'Organisation Owner', scope: 'organisation', description: 'Owns organisation configuration, users, clients, vendors, and projects.', permissions: ['organisation.manage', 'projects.manage', 'surveys.design', 'responses.view', 'responses.edit', 'responses.export', 'quality.manage', 'clients.manage', 'users.manage', 'vendors.manage', 'analytics.view', 'audit.view'] },
-  { key: 'organisationAdmin', name: 'Organisation Admin', scope: 'organisation', description: 'Day-to-day admin for projects, users, clients, vendors, and exports.', permissions: ['platform.overview.view', 'projects.manage', 'surveys.design', 'responses.view', 'responses.edit', 'responses.export', 'quality.manage', 'clients.manage', 'users.manage', 'vendors.manage', 'analytics.view'] },
-  { key: 'projectManager', name: 'Project Manager', scope: 'project', description: 'Manages assigned projects, form configuration, fieldwork, and exports.', permissions: ['platform.overview.view', 'projects.manage', 'surveys.design', 'responses.view', 'responses.edit', 'responses.export', 'quality.manage', 'analytics.view'] },
+  { key: 'organisationOwner', name: 'Organisation Owner', scope: 'organisation', description: 'Owns organisation configuration, users, clients, vendors, and projects.', permissions: ['organisation.manage', 'projects.manage', 'surveys.design', 'responses.view', 'responses.edit', 'responses.export', 'quality.manage', 'clients.manage', 'users.manage', 'vendors.manage', 'analytics.view', 'standardisation.view', 'standardisation.manage', 'standardisation.publish', 'standardisation.reverse', 'standardisation.export', 'audit.view'] },
+  { key: 'organisationAdmin', name: 'Organisation Admin', scope: 'organisation', description: 'Day-to-day admin for projects, users, clients, vendors, and exports.', permissions: ['platform.overview.view', 'projects.manage', 'surveys.design', 'responses.view', 'responses.edit', 'responses.export', 'quality.manage', 'clients.manage', 'users.manage', 'vendors.manage', 'analytics.view', 'standardisation.view', 'standardisation.manage', 'standardisation.publish', 'standardisation.reverse', 'standardisation.export'] },
+  { key: 'projectManager', name: 'Project Manager', scope: 'project', description: 'Manages assigned projects, form configuration, fieldwork, and exports.', permissions: ['platform.overview.view', 'projects.manage', 'surveys.design', 'responses.view', 'responses.edit', 'responses.export', 'quality.manage', 'analytics.view', 'standardisation.view', 'standardisation.manage', 'standardisation.publish', 'standardisation.reverse', 'standardisation.export'] },
   { key: 'surveyDesigner', name: 'Survey Designer', scope: 'project', description: 'Builds questionnaires and reusable survey components.', permissions: ['surveys.design', 'responses.view'] },
-  { key: 'qaManager', name: 'QA Manager', scope: 'project', description: 'Reviews data quality, response corrections, and audit findings.', permissions: ['platform.overview.view', 'responses.view', 'responses.edit', 'quality.manage', 'analytics.view', 'audit.view'] },
+  { key: 'qaManager', name: 'QA Manager', scope: 'project', description: 'Reviews data quality, response corrections, and audit findings.', permissions: ['platform.overview.view', 'responses.view', 'responses.edit', 'quality.manage', 'analytics.view', 'standardisation.view', 'standardisation.manage', 'standardisation.export', 'audit.view'] },
   { key: 'analyst', name: 'Analyst', scope: 'project', description: 'Views dashboards, tables, exports, and reports.', permissions: ['platform.overview.view', 'responses.view', 'responses.export', 'analytics.view'] },
   { key: 'vendorAdmin', name: 'Vendor Admin', scope: 'vendor', description: 'Tracks vendor-level field operations and assigned work.', permissions: ['platform.overview.view', 'responses.view', 'analytics.view'] },
-  { key: 'supervisor', name: 'Supervisor', scope: 'project', description: 'Supervises enumerators and live field collection.', permissions: ['platform.overview.view', 'responses.view', 'quality.manage'] },
+  { key: 'supervisor', name: 'Supervisor', scope: 'project', description: 'Supervises enumerators and live field collection.', permissions: ['platform.overview.view', 'responses.view', 'quality.manage', 'standardisation.view', 'standardisation.manage'] },
   { key: 'clientViewer', name: 'Client Viewer', scope: 'client', description: 'Client-safe project dashboard access.', permissions: ['analytics.view'] },
   { key: 'auditor', name: 'Auditor', scope: 'organisation', description: 'Read-only governance and audit visibility.', permissions: ['platform.overview.view', 'responses.view', 'audit.view'] }
 ];
@@ -147,6 +153,12 @@ const defaultQuestions = [
 app.use(helmet());
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') || true }));
 app.use(express.json({ limit: '60mb' }));
+app.use((req, res, next) => {
+  if ((req.path.includes('/standardisation') || req.path.includes('/standardization')) && !analyticalStandardisationEnabled) {
+    return res.status(404).json({ error: 'Analytical standardisation is disabled for this environment.' });
+  }
+  return next();
+});
 
 if (process.env.NODE_ENV === 'test') assertSafeTestDatabase();
 
@@ -1028,7 +1040,14 @@ app.get('/api/analytics/crosstab', requireAdmin, requireAnyAdminPermission('anal
     const columnQuestion = questions.rows.find((question) => question.id === columnQuestionId);
     if (!rowQuestion || !columnQuestion) return res.status(400).json({ error: 'Analytical dimension is not part of this project.' });
     const responses = await query(`SELECT answers FROM survey_responses ${filters.where}`, filters.params);
-    const crossTab = crossTabulate(rowQuestion, columnQuestion, responses.rows, { measure });
+    const analyticalMode = req.query.analyticalMode === 'standardised' ? 'standardised' : 'original';
+    const [rowMapping, columnMapping] = analyticalMode === 'standardised'
+      ? await Promise.all([loadPublishedStandardisation(projectId, rowQuestionId), loadPublishedStandardisation(projectId, columnQuestionId)])
+      : [null, null];
+    const analyticalRows = analyticalMode === 'standardised'
+      ? responses.rows.map((row) => ({ answers: applyPublishedMapping(applyPublishedMapping(row.answers, rowQuestionId, rowMapping), columnQuestionId, columnMapping) }))
+      : responses.rows;
+    const crossTab = crossTabulate(rowQuestion, columnQuestion, analyticalRows, { measure });
     if (req.query.format === 'csv' || req.query.format === 'xlsx') {
       const safeCell = (value) => { const text = String(value ?? ''); return /^[=+\-@]/.test(text) ? `'${text}` : text; };
       const matrix = [[crossTab.row.label, ...crossTab.columns, 'Total'], ...crossTab.rows.map((row) => [row.row, ...row.cells.map((cell) => measure === 'count' ? cell.count : cell.value), row.total])];
@@ -1040,7 +1059,7 @@ app.get('/api/analytics/crosstab', requireAdmin, requireAnyAdminPermission('anal
       }
       const workbook = new ExcelJS.Workbook();
       const metadata = workbook.addWorksheet('Metadata');
-      metadata.addRows([['Project ID', projectId], ['Row dimension', crossTab.row.label], ['Column dimension', crossTab.column.label], ['Measure', measure], ['Eligible sample', crossTab.grandTotal], ['Denominator', crossTab.denominator], ['Multi-select treatment', crossTab.multipleSelectionTreatment]]);
+      metadata.addRows([['Project ID', projectId], ['Row dimension', crossTab.row.label], ['Column dimension', crossTab.column.label], ['Measure', measure], ['Eligible sample', crossTab.grandTotal], ['Denominator', crossTab.denominator], ['Multi-select treatment', crossTab.multipleSelectionTreatment], ['Analytical mode', analyticalMode]]);
       const worksheet = workbook.addWorksheet('Cross-tabulation');
       worksheet.addRows(matrix);
       worksheet.getRow(1).font = { bold: true };
@@ -1049,7 +1068,7 @@ app.get('/api/analytics/crosstab', requireAdmin, requireAnyAdminPermission('anal
       res.setHeader('Content-Disposition', `attachment; filename="surveyos-crosstab-${projectId}.xlsx"`);
       return res.send(await workbook.xlsx.writeBuffer());
     }
-    res.json({ crossTab });
+    res.json({ crossTab, analyticalMode, mappingRevisions: [rowMapping?.revision_no, columnMapping?.revision_no].filter(Boolean) });
   } catch (error) {
     if (error.message?.includes('Numeric dimensions')) return res.status(400).json({ error: error.message });
     next(error);
@@ -1075,6 +1094,181 @@ app.get('/api/analytics/numeric', requireAdmin, requireAnyAdminPermission('analy
     }
     res.json({ numeric });
   } catch (error) { next(error); }
+});
+
+function standardisationNormalise(value) {
+  return String(value ?? '').trim().toLocaleLowerCase();
+}
+
+function standardisationValueKey(value) {
+  return JSON.stringify(value === undefined ? null : value);
+}
+
+function questionFingerprint(question) {
+  return crypto.createHash('sha256').update(JSON.stringify({
+    key: question.question_key,
+    type: question.type,
+    options: Array.isArray(question.options) ? question.options : [],
+    label: question.label
+  })).digest('hex');
+}
+
+async function loadStandardisationQuestion(projectId, questionKey) {
+  const result = await query(`SELECT id, question_key, label, type, options, required, sort_order
+    FROM survey_questions WHERE project_id = $1 AND question_key = $2 LIMIT 1`, [projectId, questionKey]);
+  const question = result.rows[0];
+  if (!question) return null;
+  const eligible = ['text', 'textarea', 'select', 'radio'].includes(question.type);
+  if (!eligible) return { ...question, eligible: false };
+  return { ...question, eligible: true, fingerprint: questionFingerprint(question) };
+}
+
+async function standardisationRows(projectId, filters = {}) {
+  const values = [projectId];
+  const clauses = ['project_id = $1'];
+  if (filters.dateFrom) { values.push(filters.dateFrom); clauses.push(`submitted_at >= $${values.length}::date`); }
+  if (filters.dateTo) { values.push(filters.dateTo); clauses.push(`submitted_at < ($${values.length}::date + INTERVAL '1 day')`); }
+  if (filters.location) { values.push(filters.location); clauses.push(`location = $${values.length}`); }
+  if (filters.enumerator) { values.push(filters.enumerator); clauses.push(`enumerator_name = $${values.length}`); }
+  const result = await query(`SELECT answers FROM survey_responses WHERE ${clauses.join(' AND ')} ORDER BY id`, values);
+  return result.rows;
+}
+
+async function loadPublishedStandardisation(projectId, questionKey) {
+  const set = await query(`SELECT id, revision_no, questionnaire_fingerprint FROM analytical_mapping_sets WHERE project_id = $1 AND question_key = $2 AND status = 'published' ORDER BY revision_no DESC LIMIT 1`, [projectId, questionKey]);
+  if (!set.rows[0]) return null;
+  const mappings = await query(`SELECT source_value, standard_value FROM analytical_category_mappings WHERE mapping_set_id = $1 AND confirmation_status = 'confirmed'`, [set.rows[0].id]);
+  const bySource = new Map(mappings.rows.map((item) => [standardisationValueKey(item.source_value), item.standard_value]));
+  return { ...set.rows[0], bySource };
+}
+
+function applyPublishedMapping(answers, questionKey, mapping) {
+  if (!mapping) return answers;
+  const value = answers?.[questionKey];
+  if (Array.isArray(value)) return { ...answers, [questionKey]: value.map((item) => mapping.bySource.get(standardisationValueKey(item)) ?? item).filter((item, index, all) => all.findIndex((candidate) => standardisationValueKey(candidate) === standardisationValueKey(item)) === index) };
+  return { ...answers, [questionKey]: mapping.bySource.get(standardisationValueKey(value)) ?? value };
+}
+
+app.get('/api/projects/:id/standardisation/questions/:questionKey/values', requireAdmin, requireAnyAdminPermission('standardisation.view', 'analytics.view'), async (req, res, next) => {
+  try {
+    const projectId = String(req.params.id);
+    if (!adminCanAccessProject(req.admin, projectId)) return res.status(403).json({ error: 'This project is not assigned to your account.' });
+    const question = await loadStandardisationQuestion(projectId, String(req.params.questionKey));
+    if (!question) return res.status(404).json({ error: 'Question not found in this project.' });
+    if (!question.eligible) return res.status(400).json({ error: 'Only text and categorical questions can be standardised.' });
+    const rows = await standardisationRows(projectId, req.query);
+    const counts = new Map(); let missing = 0; let invalid = 0; let selections = 0;
+    for (const row of rows) {
+      const value = row.answers?.[question.question_key];
+      if (value === undefined || value === null || value === '') { missing += 1; continue; }
+      const values = Array.isArray(value) ? value : [value];
+      if (Array.isArray(value)) selections += value.length;
+      for (const item of values) {
+        if (typeof item !== 'string') { invalid += 1; continue; }
+        const original = item;
+        const key = standardisationValueKey(original);
+        const entry = counts.get(key) || { originalValue: original, count: 0, normalized: standardisationNormalise(original) };
+        entry.count += 1; counts.set(key, entry);
+      }
+    }
+    const total = Array.from(counts.values()).reduce((sum, item) => sum + item.count, 0);
+    const groups = new Map();
+    for (const item of counts.values()) { const group = groups.get(item.normalized) || []; group.push(item); groups.set(item.normalized, group); }
+    const values = Array.from(counts.values()).map((item) => ({ ...item, percentage: total ? Number(((item.count / total) * 100).toFixed(2)) : 0, potentialVariants: (groups.get(item.normalized) || []).filter((other) => other.originalValue !== item.originalValue).map((other) => other.originalValue) }));
+    values.sort((a, b) => b.count - a.count || a.originalValue.localeCompare(b.originalValue));
+    const search = String(req.query.search || '').toLocaleLowerCase();
+    const filtered = search ? values.filter((item) => item.originalValue.toLocaleLowerCase().includes(search) || item.normalized.includes(search)) : values;
+    const pageSize = Math.min(Math.max(Number(req.query.pageSize || 100), 1), 500);
+    const page = Math.max(Number(req.query.page || 1), 1);
+    res.json({ projectId, question: { key: question.question_key, label: question.label, type: question.type, options: question.options, fingerprint: question.fingerprint }, values: filtered.slice((page - 1) * pageSize, page * pageSize), pagination: { page, pageSize, total: filtered.length, totalPages: Math.ceil(filtered.length / pageSize) }, summary: { responses: rows.length, distinct: values.length, missing, invalid, selections, totalSelections: total } });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/projects/:id/standardisation/questions', requireAdmin, requireAnyAdminPermission('standardisation.view', 'analytics.view'), async (req, res, next) => {
+  try {
+    const projectId = String(req.params.id);
+    if (!adminCanAccessProject(req.admin, projectId)) return res.status(403).json({ error: 'This project is not assigned to your account.' });
+    const result = await query(`SELECT question_key, label, type, options, required, sort_order
+      FROM survey_questions WHERE project_id = $1 ORDER BY sort_order, id`, [projectId]);
+    res.json({ projectId, questions: result.rows.filter((item) => ['text', 'textarea', 'select', 'radio'].includes(item.type)).map((item) => ({ ...item, fingerprint: questionFingerprint(item) })) });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/projects/:id/standardisation/mapping-sets', requireAdmin, requireAnyAdminPermission('standardisation.view', 'analytics.view'), async (req, res, next) => {
+  try {
+    const projectId = String(req.params.id);
+    if (!adminCanAccessProject(req.admin, projectId)) return res.status(403).json({ error: 'This project is not assigned to your account.' });
+    const result = await query(`SELECT s.*, COUNT(m.id)::int AS mapping_count
+      FROM analytical_mapping_sets s LEFT JOIN analytical_category_mappings m ON m.mapping_set_id = s.id
+      WHERE s.project_id = $1 GROUP BY s.id ORDER BY s.question_key, s.revision_no DESC`, [projectId]);
+    res.json({ mappingSets: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/projects/:id/standardisation/preview', requireAdmin, requireAnyAdminPermission('standardisation.view', 'analytics.view'), async (req, res, next) => {
+  try {
+    const projectId = String(req.params.id); const questionKey = String(req.query.questionKey || '');
+    if (!adminCanAccessProject(req.admin, projectId)) return res.status(403).json({ error: 'This project is not assigned to your account.' });
+    const question = await loadStandardisationQuestion(projectId, questionKey); if (!question?.eligible) return res.status(400).json({ error: 'An eligible question is required.' });
+    const rows = await standardisationRows(projectId, req.query); const mapping = await loadPublishedStandardisation(projectId, questionKey);
+    const original = new Map(); const standardised = new Map();
+    for (const row of rows) { const value = row.answers?.[questionKey]; const list = Array.isArray(value) ? value : [value]; for (const item of list) { const key = item === undefined || item === null || item === '' ? '(Missing)' : String(item); original.set(key, (original.get(key) || 0) + 1); const mapped = mapping?.bySource.get(standardisationValueKey(item)) ?? item; const mappedKey = mapped === undefined || mapped === null || mapped === '' ? '(Missing)' : String(mapped); standardised.set(mappedKey, (standardised.get(mappedKey) || 0) + 1); } }
+    const toRows = (map) => [...map.entries()].sort((a, b) => b[1] - a[1]).map(([label, count]) => ({ label, count, percentage: rows.length ? Number(((count / rows.length) * 100).toFixed(2)) : 0 }));
+    res.json({ projectId, question: { key: question.question_key, label: question.label, fingerprint: question.fingerprint }, mappingSet: mapping ? { id: mapping.id, revisionNo: mapping.revision_no } : null, original: toRows(original), standardised: toRows(standardised), responseCount: rows.length, selectionCount: [...standardised.values()].reduce((sum, count) => sum + count, 0) });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/projects/:id/standardisation/mapping-sets', requireAdmin, requireAnyAdminPermission('standardisation.manage'), async (req, res, next) => {
+  try {
+    const projectId = String(req.params.id); if (!adminCanAccessProject(req.admin, projectId)) return res.status(403).json({ error: 'This project is not assigned to your account.' });
+    const questionKey = String(req.body?.questionKey || ''); const question = await loadStandardisationQuestion(projectId, questionKey);
+    if (!question?.eligible) return res.status(400).json({ error: 'A valid text or categorical question is required.' });
+    const fingerprint = String(req.body?.questionnaireFingerprint || question.fingerprint);
+    if (fingerprint !== question.fingerprint) return res.status(409).json({ error: 'Question definition changed. Refresh before creating a mapping.' });
+    const existing = await query(`SELECT COALESCE(MAX(revision_no), 0)::int AS revision FROM analytical_mapping_sets WHERE project_id = $1 AND questionnaire_fingerprint = $2 AND question_key = $3`, [projectId, fingerprint, questionKey]);
+    const id = crypto.randomUUID();
+    const result = await query(`INSERT INTO analytical_mapping_sets (id, project_id, questionnaire_fingerprint, question_key, revision_no, status, created_by, reason) VALUES ($1,$2,$3,$4,$5,'draft',$6,$7) RETURNING *`, [id, projectId, fingerprint, questionKey, existing.rows[0].revision + 1, req.admin.username || 'admin', String(req.body?.reason || '').slice(0, 500)]);
+    res.status(201).json({ mappingSet: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.put('/api/standardisation/mapping-sets/:id/mappings', requireAdmin, requireAnyAdminPermission('standardisation.manage'), async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const setResult = await client.query('SELECT * FROM analytical_mapping_sets WHERE id = $1 FOR UPDATE', [req.params.id]); const set = setResult.rows[0];
+    if (!set) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Mapping set not found.' }); }
+    if (!adminCanAccessProject(req.admin, set.project_id) || set.status !== 'draft') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Only an assigned draft mapping set can be edited.' }); }
+    const question = await loadStandardisationQuestion(set.project_id, set.question_key); if (!question || question.fingerprint !== set.questionnaire_fingerprint) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Question definition changed; this mapping draft is stale.' }); }
+    const mappings = Array.isArray(req.body?.mappings) ? req.body.mappings : [];
+    const seen = new Set(); await client.query('DELETE FROM analytical_category_mappings WHERE mapping_set_id = $1', [set.id]);
+    for (const mapping of mappings) {
+      const source = mapping?.sourceValue; const standard = mapping?.standardValue;
+      if (typeof source !== 'string' || typeof standard !== 'string' || !source.trim() || !standard.trim()) throw new Error('Mappings require non-empty text source and standard values.');
+      const sourceKey = standardisationValueKey(source); if (seen.has(sourceKey)) throw new Error('A source value appears more than once in this mapping.'); seen.add(sourceKey);
+      await client.query(`INSERT INTO analytical_category_mappings (id,mapping_set_id,source_value,source_normalized,standard_value,confirmation_status,confirmed_by,confirmed_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [crypto.randomUUID(), set.id, JSON.stringify(source), standardisationNormalise(source), JSON.stringify(standard.trim()), mapping.confirmed ? 'confirmed' : 'suggested', mapping.confirmed ? (req.admin.username || 'admin') : null, mapping.confirmed ? new Date() : null]);
+    }
+    await client.query('COMMIT'); const result = await query('SELECT * FROM analytical_category_mappings WHERE mapping_set_id = $1 ORDER BY created_at', [set.id]); res.json({ mappingSetId: set.id, mappings: result.rows });
+  } catch (error) { await client.query('ROLLBACK').catch(() => {}); res.status(400).json({ error: error.message || 'Unable to save mapping draft.' }); } finally { client.release(); }
+});
+
+app.post('/api/standardisation/mapping-sets/:id/publish', requireAdmin, requireAnyAdminPermission('standardisation.publish'), async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN'); const setResult = await client.query('SELECT * FROM analytical_mapping_sets WHERE id = $1 FOR UPDATE', [req.params.id]); const set = setResult.rows[0];
+    if (!set || !adminCanAccessProject(req.admin, set.project_id)) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Mapping set not found.' }); }
+    if (set.status !== 'draft') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Only a draft mapping set can be published.' }); }
+    const mappings = await client.query(`SELECT * FROM analytical_category_mappings WHERE mapping_set_id = $1`, [set.id]); if (!mappings.rows.length || mappings.rows.some((item) => item.confirmation_status !== 'confirmed')) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'Confirm every mapping before publishing.' }); }
+    const active = await client.query(`SELECT id FROM analytical_mapping_sets WHERE project_id = $1 AND questionnaire_fingerprint = $2 AND question_key = $3 AND status = 'published' FOR UPDATE`, [set.project_id, set.questionnaire_fingerprint, set.question_key]);
+    if (active.rows[0]) await client.query(`UPDATE analytical_mapping_sets SET status = 'superseded' WHERE id = $1`, [active.rows[0].id]);
+    await client.query(`UPDATE analytical_mapping_sets SET status = 'published', published_at = NOW() WHERE id = $1`, [set.id]); await client.query('COMMIT');
+    res.json({ mappingSetId: set.id, status: 'published', supersededId: active.rows[0]?.id || null });
+  } catch (error) { await client.query('ROLLBACK').catch(() => {}); next(error); } finally { client.release(); }
+});
+
+app.post('/api/standardisation/mapping-sets/:id/reverse', requireAdmin, requireAnyAdminPermission('standardisation.reverse'), async (req, res, next) => {
+  const client = await pool.connect();
+  try { await client.query('BEGIN'); const result = await client.query('SELECT * FROM analytical_mapping_sets WHERE id = $1 FOR UPDATE', [req.params.id]); const set = result.rows[0]; if (!set || !adminCanAccessProject(req.admin, set.project_id)) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Mapping set not found.' }); } if (set.status !== 'published') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Only a published mapping set can be reversed.' }); } await client.query(`UPDATE analytical_mapping_sets SET status = 'reversed', reversed_at = NOW(), reason = $2 WHERE id = $1`, [set.id, String(req.body?.reason || 'Reversed by authorised user').slice(0, 500)]); await client.query('COMMIT'); res.json({ mappingSetId: set.id, status: 'reversed', analyticalMode: 'original' }); } catch (error) { await client.query('ROLLBACK').catch(() => {}); next(error); } finally { client.release(); }
 });
 
 app.get('/api/quality/questions', requireAdmin, requireAnyAdminPermission('quality.manage', 'analytics.view'), async (req, res, next) => {
@@ -1565,6 +1759,7 @@ if (process.env.SURVEYOS_DISABLE_AUTO_START !== '1') {
 }
 
 async function ensureDatabase() {
+  await query(`CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), success BOOLEAN NOT NULL DEFAULT TRUE)`);
   await query(`
     CREATE TABLE IF NOT EXISTS survey_organisations (
       id BIGSERIAL PRIMARY KEY,
@@ -1778,6 +1973,36 @@ async function ensureDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
+    CREATE TABLE IF NOT EXISTS analytical_mapping_sets (
+      id TEXT PRIMARY KEY,
+      organisation_id BIGINT,
+      workspace_id BIGINT,
+      project_id BIGINT NOT NULL REFERENCES survey_projects(id) ON DELETE RESTRICT,
+      questionnaire_fingerprint TEXT NOT NULL,
+      question_key TEXT NOT NULL,
+      revision_no INT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('draft','published','superseded','reversed')),
+      created_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      published_at TIMESTAMPTZ,
+      reversed_at TIMESTAMPTZ,
+      reason TEXT,
+      UNIQUE (project_id, questionnaire_fingerprint, question_key, revision_no)
+    );
+
+    CREATE TABLE IF NOT EXISTS analytical_category_mappings (
+      id TEXT PRIMARY KEY,
+      mapping_set_id TEXT NOT NULL REFERENCES analytical_mapping_sets(id) ON DELETE RESTRICT,
+      source_value JSONB NOT NULL,
+      source_normalized TEXT NOT NULL,
+      standard_value JSONB NOT NULL,
+      confirmation_status TEXT NOT NULL CHECK (confirmation_status IN ('suggested','confirmed','rejected')),
+      confirmed_by TEXT,
+      confirmed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (mapping_set_id, source_value)
+    );
+
     CREATE TABLE IF NOT EXISTS client_accounts (
       id BIGSERIAL PRIMARY KEY,
       username TEXT NOT NULL UNIQUE,
@@ -1885,6 +2110,8 @@ async function ensureDatabase() {
     CREATE INDEX IF NOT EXISTS idx_survey_responses_quality ON survey_responses (review_status, quality_score);
     CREATE INDEX IF NOT EXISTS idx_response_audit_logs_response ON response_audit_logs (response_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_response_quality_findings_response ON response_quality_findings (response_id, severity);
+    CREATE INDEX IF NOT EXISTS idx_analytical_mapping_sets_scope ON analytical_mapping_sets (project_id, questionnaire_fingerprint, question_key, status, revision_no DESC);
+    CREATE INDEX IF NOT EXISTS idx_analytical_category_mappings_set ON analytical_category_mappings (mapping_set_id, source_normalized);
     CREATE INDEX IF NOT EXISTS idx_client_project_access_client ON client_project_access (client_id);
     CREATE INDEX IF NOT EXISTS idx_client_project_access_project ON client_project_access (project_id);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_client_accounts_email_unique ON client_accounts (LOWER(email)) WHERE email IS NOT NULL AND email <> '';

@@ -11,7 +11,7 @@ import { stringify } from 'csv-stringify/sync';
 import { pool, query } from './db.js';
 import nodemailer from 'nodemailer';
 import { assertSafeTestDatabase } from './test-safety.js';
-import { aggregateQuestions, crossTabulate } from './analytics.js';
+import { aggregateQuestions, crossTabulate, groupedNumericStatistics } from './analytics.js';
 
 const app = express();
 const port = Number(process.env.PORT || 8081);
@@ -1046,6 +1046,27 @@ app.get('/api/analytics/crosstab', requireAdmin, requireAnyAdminPermission('anal
     if (error.message?.includes('Numeric dimensions')) return res.status(400).json({ error: error.message });
     next(error);
   }
+});
+
+app.get('/api/analytics/numeric', requireAdmin, requireAnyAdminPermission('analytics.view', 'responses.view'), async (req, res, next) => {
+  try {
+    const { projectId, measureQuestionId, groupQuestionId, measure = 'mean', format } = req.query;
+    const filters = buildFilters(req.query, assignedProjectIdsForAdmin(req.admin));
+    if (!projectId || !measureQuestionId) return res.status(400).json({ error: 'Project and numeric measure question are required.' });
+    const questions = await query(`SELECT question_key AS id, label, type, options FROM survey_questions WHERE project_id = $1 ORDER BY sort_order, id`, [projectId]);
+    const measureQuestion = questions.rows.find((question) => question.id === measureQuestionId);
+    const groupQuestion = groupQuestionId ? questions.rows.find((question) => question.id === groupQuestionId) : null;
+    if (!measureQuestion || (groupQuestionId && !groupQuestion)) return res.status(400).json({ error: 'Analytical question is not part of this project.' });
+    if (groupQuestion?.type === 'number') return res.status(400).json({ error: 'Numeric grouping requires approved bucketing.' });
+    const responses = await query(`SELECT answers FROM survey_responses ${filters.where}`, filters.params);
+    const numeric = groupedNumericStatistics(measureQuestion, groupQuestion, responses.rows, { measure });
+    if (format === 'csv' || format === 'xlsx') {
+      const rows = [['Group', 'Valid', 'Invalid', 'Missing', 'Sum', 'Mean', 'Median', 'Min', 'Max', 'Std Dev'], ...numeric.rows.map((row) => [row.group, row.valid, row.invalid, row.missing, row.sum, row.mean, row.median, row.min, row.max, row.stdDev])];
+      if (format === 'csv') { const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\n'); res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="surveyos-numeric-${projectId}.csv"`); return res.send(csv); }
+      const workbook = new ExcelJS.Workbook(); const metadata = workbook.addWorksheet('Metadata'); metadata.addRows([['Project ID', projectId], ['Measure question', numeric.measureQuestion.label], ['Group question', numeric.groupQuestion?.label || 'All respondents'], ['Measure', measure], ['Denominator', numeric.denominator], ['Numeric treatment', numeric.numericTreatment]]); const worksheet = workbook.addWorksheet('Numeric analysis'); worksheet.addRows(rows); worksheet.getRow(1).font = { bold: true }; worksheet.columns.forEach((column) => { column.width = Math.min(Math.max(String(column.header || '').length + 4, 12), 24); }); res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="surveyos-numeric-${projectId}.xlsx"`); return res.send(await workbook.xlsx.writeBuffer());
+    }
+    res.json({ numeric });
+  } catch (error) { next(error); }
 });
 
 app.get('/api/dashboard/options', requireAdmin, requireAnyAdminPermission('responses.view', 'analytics.view'), async (req, res, next) => {

@@ -108,3 +108,26 @@ export function crossTabulate(rowQuestion, columnQuestion, records, { measure = 
   }));
   return { row: { id: rowQuestion.id, label: rowQuestion.label }, column: { id: columnQuestion.id, label: columnQuestion.label }, measure, rows: table, columns, grandTotal: eligible, rowTotals: Object.fromEntries(rowTotals), columnTotals: Object.fromEntries(columnTotals), denominator: measure === 'count' ? 'eligible respondents' : measure === 'rowPercentage' ? 'row total' : measure === 'columnPercentage' ? 'column total' : 'eligible respondents', multipleSelectionTreatment: 'respondent counts; multi-select memberships are preserved and totals may exceed distinct respondents' };
 }
+
+export function groupedNumericStatistics(measureQuestion, groupQuestion, records, { measure = 'mean', topN = 50 } = {}) {
+  const supported = new Set(['validCount', 'sum', 'mean', 'median', 'min', 'max', 'stdDev']);
+  if (!supported.has(measure)) throw new Error('Unsupported numeric measure.');
+  if (!measureQuestion || measureQuestion.type !== 'number') throw new Error('The measure question must be numeric.');
+  const groups = new Map();
+  for (const record of records) {
+    if (record.eligible === false) continue;
+    const value = record.answers?.[measureQuestion.id];
+    const groupValues = groupQuestion ? dimensionValues(record.answers?.[groupQuestion.id]) : ['All respondents'];
+    const values = Array.isArray(groupValues) ? groupValues : [groupValues];
+    for (const group of values) {
+      const list = groups.get(group) || [];
+      list.push(value);
+      groups.set(group, list);
+    }
+  }
+  const rows = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(0, topN).map(([group, values]) => {
+    const stats = numericStatistics(values);
+    return { group, valid: stats.valid, invalid: stats.invalid, missing: values.filter((value) => !isAnswered(value)).length, sum: stats.valid ? values.map(Number).filter(Number.isFinite).reduce((sum, value) => sum + value, 0) : null, mean: stats.mean, median: stats.median, min: stats.min, max: stats.max, stdDev: stats.stdDev, value: measure === 'validCount' ? stats.valid : stats[measure] };
+  });
+  return { measureQuestion: { id: measureQuestion.id, label: measureQuestion.label }, groupQuestion: groupQuestion ? { id: groupQuestion.id, label: groupQuestion.label } : null, measure, rows, denominator: 'eligible respondents with valid numeric values', numericTreatment: 'zero, negative and decimal values preserved; missing and invalid values excluded from numeric statistics and reported per group' };
+}

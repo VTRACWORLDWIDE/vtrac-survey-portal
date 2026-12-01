@@ -123,4 +123,5 @@
 .surveyos-enterprise-preview .analytics-preview-row > div { display:flex; height:14px; gap:2px; overflow:hidden; border-radius:4px; background:#e9eef5; }
 .surveyos-enterprise-preview .analytics-preview-row i { display:block; height:100%; min-width:2px; background:var(--so-teal); }
 .surveyos-enterprise-preview .analytics-preview-stacked .analytics-preview-row i:nth-child(2n) { background:var(--so-blue); }
+.surveyos-enterprise-preview .numeric-studio { margin-top:20px; padding-top:18px; border-top:1px solid var(--so-border); }
 @media (max-width: 700px) { .surveyos-enterprise-preview .analytics-studio-head { flex-direction:column; }.surveyos-enterprise-preview .analytics-studio-head button { width:100%; }.surveyos-enterprise-preview .analytics-studio-controls { grid-template-columns:1fr; } }

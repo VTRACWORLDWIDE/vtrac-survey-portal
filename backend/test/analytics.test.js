@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aggregateQuestion, aggregateQuestions, crossTabulate, numericStatistics } from '../src/analytics.js';
+import { aggregateQuestion, aggregateQuestions, crossTabulate, groupedNumericStatistics, numericStatistics } from '../src/analytics.js';
 
 const records = [
   { answers: { mode: 'Car', tags: ['A', 'B'], age: '0', comment: 'same' } },
@@ -72,5 +72,25 @@ describe('P2A analytics contract', () => {
     expect(result.rowTotals.A).toBe(2);
     expect(result.rowTotals.B).toBe(1);
     expect(result.multipleSelectionTreatment).toContain('may exceed distinct respondents');
+  });
+
+  it('independently calculates grouped numeric measures with invalid and missing values', () => {
+    const result = groupedNumericStatistics({ id: 'time', label: 'Journey time', type: 'number' }, { id: 'tags', label: 'Mode', type: 'checkbox' }, [
+      { answers: { time: '0', tags: ['Car', 'Shared'] } },
+      { answers: { time: '-2.5', tags: ['Car'] } },
+      { answers: { time: '10.5', tags: ['Bus'] } },
+      { answers: { time: 'bad', tags: ['Car'] } },
+      { answers: { time: '', tags: ['Bus'] } },
+      { eligible: false, answers: { time: '99', tags: ['Car'] } }
+    ], { measure: 'mean' });
+    const car = result.rows.find((row) => row.group === 'Car');
+    expect(car.valid).toBe(2);
+    expect(car.invalid).toBe(1);
+    expect(car.missing).toBe(0);
+    expect(car.sum).toBeCloseTo(-2.5);
+    expect(car.mean).toBeCloseTo(-1.25);
+    expect(car.min).toBe(-2.5);
+    expect(car.max).toBe(0);
+    expect(car.stdDev).toBeCloseTo(1.25);
   });
 });

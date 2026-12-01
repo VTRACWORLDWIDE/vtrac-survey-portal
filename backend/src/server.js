@@ -1020,7 +1020,28 @@ app.get('/api/analytics/crosstab', requireAdmin, requireAnyAdminPermission('anal
     const columnQuestion = questions.rows.find((question) => question.id === columnQuestionId);
     if (!rowQuestion || !columnQuestion) return res.status(400).json({ error: 'Analytical dimension is not part of this project.' });
     const responses = await query(`SELECT answers FROM survey_responses ${filters.where}`, filters.params);
-    res.json({ crossTab: crossTabulate(rowQuestion, columnQuestion, responses.rows, { measure }) });
+    const crossTab = crossTabulate(rowQuestion, columnQuestion, responses.rows, { measure });
+    if (req.query.format === 'csv' || req.query.format === 'xlsx') {
+      const safeCell = (value) => { const text = String(value ?? ''); return /^[=+\-@]/.test(text) ? `'${text}` : text; };
+      const matrix = [[crossTab.row.label, ...crossTab.columns, 'Total'], ...crossTab.rows.map((row) => [row.row, ...row.cells.map((cell) => measure === 'count' ? cell.count : cell.value), row.total])];
+      if (req.query.format === 'csv') {
+        const csv = matrix.map((row) => row.map((value) => `"${safeCell(value).replaceAll('"', '""')}"`).join(',')).join('\n');
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="surveyos-crosstab-${projectId}.csv"`);
+        return res.send(csv);
+      }
+      const workbook = new ExcelJS.Workbook();
+      const metadata = workbook.addWorksheet('Metadata');
+      metadata.addRows([['Project ID', projectId], ['Row dimension', crossTab.row.label], ['Column dimension', crossTab.column.label], ['Measure', measure], ['Eligible sample', crossTab.grandTotal], ['Denominator', crossTab.denominator], ['Multi-select treatment', crossTab.multipleSelectionTreatment]]);
+      const worksheet = workbook.addWorksheet('Cross-tabulation');
+      worksheet.addRows(matrix);
+      worksheet.getRow(1).font = { bold: true };
+      worksheet.columns.forEach((column) => { column.width = Math.min(Math.max(String(column.header || '').length + 4, 12), 36); });
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="surveyos-crosstab-${projectId}.xlsx"`);
+      return res.send(await workbook.xlsx.writeBuffer());
+    }
+    res.json({ crossTab });
   } catch (error) {
     if (error.message?.includes('Numeric dimensions')) return res.status(400).json({ error: error.message });
     next(error);

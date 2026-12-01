@@ -17,7 +17,7 @@ No production endpoint, database, configuration, migration or deployment was acc
 | Sensitive-field omission from quality export | Passed | Same reconciliation report |
 | Resource ceiling and concurrency guard | Passed | `SURVEYOS-P3B1-PERFORMANCE-REMEDIATION-REPORT.md` |
 
-The following scenarios remain open and are not represented as passed: a dedicated cross-organisation account fixture, a separate cross-project assigned-account fixture, question-level permission fixtures, and a full concurrency bypass suite. They require additional isolated account fixtures and are the reason the P3B.1 final status remains open.
+The supported organisation and project isolation scenarios are now covered by dedicated fixtures below. Separate question-level permission roles and a dedicated raw-response masking role are not present in the current architecture; those stronger restrictions remain unsupported and are not waived or represented as passed. Concurrency-limit bypass coverage remains bounded by the documented capacity guard and benchmark evidence.
 
 ## Dedicated isolation fixture closure
 

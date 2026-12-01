@@ -32,6 +32,15 @@ Acceptance: dashboard/export totals reconcile; filters never fall back silently;
 - Raw/proposed/approved correction workflow and audit history.
 - Field operations intelligence based on actual metadata.
 
+### P3B.1 approved deferrals backlog
+
+- Separate finding-detail panel: move to P3B.2 correction review.
+- Dedicated findings filter controls: move to P3B.2 review queue.
+- Category distribution comparison: move to P3B.3 validated analytics.
+- Dedicated resource-limit/error-state screen: move to enterprise UI refinement; retain current error and HTTP 429 guidance.
+
+These items are deferred backlog entries only. They are not part of the P3B.1 implementation and must not be represented as available functionality.
+
 ## P4 – Transport and GIS intelligence
 
 - Semantic mapping and module eligibility checks.

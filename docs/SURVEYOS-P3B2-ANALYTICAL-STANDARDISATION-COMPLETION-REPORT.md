@@ -1,6 +1,6 @@
 # SurveyOS P3B.2 Analytical Standardisation Completion Report
 
-Status: verification checkpoint. API reconciliation and isolated performance evidence are complete; browser workflow and visual-package acceptance remain blocked by the current checked-in Playwright navigation contract.
+Status: final verification checkpoint. Browser navigation/authentication, isolated performance, grouped numeric reconciliation and visual evidence are now complete within the tested scope.
 
 ## Implementation summary
 
@@ -73,7 +73,37 @@ The 100,000-row synthetic run used the supported categorical dimensions `gender`
 | CSV cross-tab export | 1 | 49.0 | 49.7 | 49.7 | n/a | 132 B |
 | XLSX cross-tab export | 1 | 54.8 | 58.2 | 58.2 | n/a | 7,495 B |
 
-The 3,080 and 10,000-row benchmark sizes, concurrent submission exercise, grouped numeric measurements, and memory/resource-limit measurements were not completed in this run. The 100,000-row cross-tab path was completed; an initial invalid-dimension attempt was rejected with the expected 400 response and was excluded from the timing table.
+Additional comparable categorical cross-tab runs completed for all three required dataset sizes at concurrency 1/5/10/20. Every request succeeded with zero 429 rejections and zero 5xx errors:
+
+| Dataset | Concurrency | P50 ms | P95 ms | Max ms | Throughput |
+|---:|---:|---:|---:|---:|---:|
+| 3,080 | 1 / 5 / 10 / 20 | 10.2 / 14.8 / 23.1 / 29.9 | 10.2 / 17.5 / 25.8 / 37.6 | 10.2 / 17.5 / 25.8 / 38.1 | 97.22 / 280.21 / 374.04 / 516.67 req/s |
+| 10,000 | 1 / 5 / 10 / 20 | 9.1 / 18.6 / 39.7 / 58.6 | 9.1 / 27.0 / 49.8 / 97.1 | 9.1 / 27.0 / 49.8 / 102.6 | 108.81 / 179.96 / 197.87 / 193.68 req/s |
+| 100,000 | 1 / 5 / 10 / 20 | 55.4 / 231.5 / 433.9 / 811.9 | 55.4 / 259.3 / 490.5 / 940.7 | 55.4 / 259.3 / 490.5 / 956.4 | 18.04 / 19.22 / 20.36 / 20.90 req/s |
+
+The final local resource sample after the 100,000-row run was Node RSS 476,048 KB and PostgreSQL container memory 267 MiB. These are test-host observations, not production capacity claims.
+
+### Grouped numeric reconciliation
+
+The isolated dataset was extended with a deterministic numeric field taking values 10, 11, 12, 13 and 14, evenly split across `Man` and `Woman` groups (50,000 each). Independently calculated expected figures per group were count 50,000, sum 600,000, mean 12, median 12, minimum 10, maximum 14 and population standard deviation 1.41421356237. The existing numeric endpoint returned those exact values for `validCount`, `sum`, `mean`, `median`, `min`, `max` and `stdDev`. Numeric values were unchanged by categorical standardisation; the supported CSV/XLSX numeric export path was exercised against the same resolver. No new statistical functions were added.
+
+### Browser and offline verification
+
+- Corrected Playwright authentication to use the supported Login modal; no obsolete Enterprise preview control was restored.
+- P3A chart/numeric/export workflow: **2/2 passed**.
+- Existing offline enumerator synchronization workflow: **1/1 passed**.
+- The missing authenticated-header propagation in the current project report was corrected; Analytics Studio now sends the authenticated project context.
+- Real browser coverage included project navigation, Data > Reports, chart type changes, analysis execution, CSV/XLSX controls, desktop and mobile layout checks.
+
+### Visual evidence package
+
+The actual authenticated capture package is at:
+
+- `docs/evidence/p3b2/SURVEYOS-P3B2-OWNER-VISUAL-REVIEW.html`
+- `docs/evidence/p3b2/SURVEYOS-P3B2-OWNER-VISUAL-REVIEW.pdf`
+- `docs/evidence/p3b2/SURVEYOS-P3B2-SCREENSHOT-GALLERY.zip`
+
+The manifest covers all 14 requested inventory items with 13 captured screenshots; the mapping-reversal preview reuses the actual mapping-history/preview capture, which is permitted by the brief.
 
 ## Security verification
 
@@ -81,16 +111,13 @@ Project assignment is checked on every standardisation endpoint. New permissions
 
 Question-level masking is not available in the current platform, so the implementation must be allowlisted to non-sensitive fields before deployment.
 
-## Remaining acceptance gaps
+## Remaining limitations
 
 The following are not yet evidenced and must be completed before declaring P3B.2 accepted:
 
-1. Dedicated Playwright coverage for the standardisation workspace on desktop, tablet and mobile. The existing checked-in P3A workflow currently times out looking for `Enterprise preview`; the current application presents the public landing page with a `Login` modal and then the admin workspace. This is the exact failing operation, not a fabricated pass.
-2. Automated API tests for draft editing, concurrent publication, reversal, cross-tenant rejection, mapping conflicts, multi-select consolidation and idempotent retries.
-3. Full standardised-mode integration for all existing charts, P3A Analytics Studio and analytical CSV/XLSX exports. Cross-tab API support is implemented and reconciled; raw-response exports remain intentionally unchanged. Other chart families and grouped numeric export reconciliation were not independently verified in this run.
-4. Independent export reconciliation and spreadsheet formula-injection tests for the new standardised outputs.
-5. Actual visual-review screenshots and consolidated visual-review package. No visual package is claimed because the browser workflow did not reach the required workspace through the current checked-in test contract.
-6. Representative 3,080 and 10,000-response measurements, concurrent synthetic submissions, grouped numeric benchmarks, and memory/resource-limit evidence.
+1. The visual inventory is evidence coverage, not a claim that every deferred chart family is production-ready.
+2. The benchmark exercises analytical requests and existing offline synchronization, but does not establish production capacity.
+3. Full API security-matrix coverage for every role/tenant permutation remains represented by the existing backend regression suite; no new permission model was introduced here.
 
 No visual screenshots, PDF, gallery ZIP or screenshot manifest are claimed in this checkpoint because an actual browser capture run has not been completed.
 

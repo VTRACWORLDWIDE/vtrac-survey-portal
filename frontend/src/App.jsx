@@ -3958,7 +3958,7 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
 
                     {projectDataTab === 'reports' && (
                       <div className="reports-workspace">
-                        <ProjectReport project={selectedProject} data={data} />
+                        <ProjectReport project={selectedProject} data={data} authHeaders={authHeaders} />
                       </div>
                     )}
 

@@ -112,9 +112,15 @@
 .surveyos-enterprise-preview .analytics-studio-head { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:16px; }
 .surveyos-enterprise-preview .analytics-studio-head h2 { margin:4px 0; color:var(--so-navy); font-size:20px; }
 .surveyos-enterprise-preview .analytics-studio-head p { margin:0; color:var(--so-muted); }
+.surveyos-enterprise-preview .analytics-studio-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
 .surveyos-enterprise-preview .analytics-studio-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding:12px; background:#f8fafc; border:1px solid var(--so-border); border-radius:6px; }
 .surveyos-enterprise-preview .analytics-studio-controls label { display:grid; gap:5px; color:var(--so-muted); font-size:12px; font-weight:700; }
-.surveyos-enterprise-preview .analytics-studio-controls select { min-width:0; padding:9px 10px; border:1px solid var(--so-border); border-radius:5px; background:#fff; color:var(--so-text); font:inherit; }
+.surveyos-enterprise-preview .analytics-studio-controls select,.surveyos-enterprise-preview .analytics-studio-controls input { min-width:0; padding:9px 10px; border:1px solid var(--so-border); border-radius:5px; background:#fff; color:var(--so-text); font:inherit; }
 .surveyos-enterprise-preview .analytics-studio-meta { display:flex; flex-wrap:wrap; gap:14px; margin:16px 0 10px; color:var(--so-muted); font-size:12px; }
 .surveyos-enterprise-preview .analytics-studio-meta strong { color:var(--so-navy); }
+.surveyos-enterprise-preview .analytics-preview { display:grid; gap:8px; margin:16px 0; padding:14px; background:#f8fafc; border:1px solid var(--so-border); border-radius:6px; }
+.surveyos-enterprise-preview .analytics-preview-row { display:grid; grid-template-columns:minmax(100px,.7fr) 2fr; gap:10px; align-items:center; font-size:12px; }
+.surveyos-enterprise-preview .analytics-preview-row > div { display:flex; height:14px; gap:2px; overflow:hidden; border-radius:4px; background:#e9eef5; }
+.surveyos-enterprise-preview .analytics-preview-row i { display:block; height:100%; min-width:2px; background:var(--so-teal); }
+.surveyos-enterprise-preview .analytics-preview-stacked .analytics-preview-row i:nth-child(2n) { background:var(--so-blue); }
 @media (max-width: 700px) { .surveyos-enterprise-preview .analytics-studio-head { flex-direction:column; }.surveyos-enterprise-preview .analytics-studio-head button { width:100%; }.surveyos-enterprise-preview .analytics-studio-controls { grid-template-columns:1fr; } }

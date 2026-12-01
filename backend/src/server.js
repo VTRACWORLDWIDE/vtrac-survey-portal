@@ -11,7 +11,7 @@ import { stringify } from 'csv-stringify/sync';
 import { pool, query } from './db.js';
 import nodemailer from 'nodemailer';
 import { assertSafeTestDatabase } from './test-safety.js';
-import { aggregateQuestions } from './analytics.js';
+import { aggregateQuestions, crossTabulate } from './analytics.js';
 
 const app = express();
 const port = Number(process.env.PORT || 8081);
@@ -1005,6 +1005,24 @@ app.get('/api/analytics/questions', requireAdmin, requireAnyAdminPermission('ana
     const filters = buildFilters(req.query, assignedProjectIdsForAdmin(req.admin));
     res.json({ analytics: await loadQuestionAnalytics(filters) });
   } catch (error) {
+    next(error);
+  }
+});
+
+app.get('/api/analytics/crosstab', requireAdmin, requireAnyAdminPermission('analytics.view', 'responses.view'), async (req, res, next) => {
+  try {
+    const { rowQuestionId, columnQuestionId, measure = 'count', projectId } = req.query;
+    const filters = buildFilters(req.query, assignedProjectIdsForAdmin(req.admin));
+    if (!projectId || !rowQuestionId || !columnQuestionId) return res.status(400).json({ error: 'Project, row dimension, and column dimension are required.' });
+    if (!['count', 'rowPercentage', 'columnPercentage', 'totalPercentage'].includes(measure)) return res.status(400).json({ error: 'Unsupported analytical measure.' });
+    const questions = await query(`SELECT question_key AS id, label, type, options FROM survey_questions WHERE project_id = $1 ORDER BY sort_order, id`, [projectId]);
+    const rowQuestion = questions.rows.find((question) => question.id === rowQuestionId);
+    const columnQuestion = questions.rows.find((question) => question.id === columnQuestionId);
+    if (!rowQuestion || !columnQuestion) return res.status(400).json({ error: 'Analytical dimension is not part of this project.' });
+    const responses = await query(`SELECT answers FROM survey_responses ${filters.where}`, filters.params);
+    res.json({ crossTab: crossTabulate(rowQuestion, columnQuestion, responses.rows, { measure }) });
+  } catch (error) {
+    if (error.message?.includes('Numeric dimensions')) return res.status(400).json({ error: error.message });
     next(error);
   }
 });

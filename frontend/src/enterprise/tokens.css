@@ -108,3 +108,13 @@
 }
 
 @media (max-width: 480px) { .surveyos-enterprise-preview .p2b-metric-grid { grid-template-columns:1fr; }.surveyos-enterprise-preview .p2b-metric { min-height:104px; }.surveyos-enterprise-preview .p2b-directory-toolbar { align-items:stretch; }.surveyos-enterprise-preview .p2b-search { min-width:0; width:100%; }.surveyos-enterprise-preview .p2b-filter-pills button { flex:1; }.surveyos-enterprise-preview .p2b-project-tabs { overflow:auto; }.surveyos-enterprise-preview .p2b-project-tabs button { white-space:nowrap; } }
+.surveyos-enterprise-preview .analytics-studio { margin: 0 0 20px; padding: 20px; border: 1px solid var(--so-border); border-radius: var(--so-radius-md); background: var(--so-surface); box-shadow: var(--so-shadow); }
+.surveyos-enterprise-preview .analytics-studio-head { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:16px; }
+.surveyos-enterprise-preview .analytics-studio-head h2 { margin:4px 0; color:var(--so-navy); font-size:20px; }
+.surveyos-enterprise-preview .analytics-studio-head p { margin:0; color:var(--so-muted); }
+.surveyos-enterprise-preview .analytics-studio-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding:12px; background:#f8fafc; border:1px solid var(--so-border); border-radius:6px; }
+.surveyos-enterprise-preview .analytics-studio-controls label { display:grid; gap:5px; color:var(--so-muted); font-size:12px; font-weight:700; }
+.surveyos-enterprise-preview .analytics-studio-controls select { min-width:0; padding:9px 10px; border:1px solid var(--so-border); border-radius:5px; background:#fff; color:var(--so-text); font:inherit; }
+.surveyos-enterprise-preview .analytics-studio-meta { display:flex; flex-wrap:wrap; gap:14px; margin:16px 0 10px; color:var(--so-muted); font-size:12px; }
+.surveyos-enterprise-preview .analytics-studio-meta strong { color:var(--so-navy); }
+@media (max-width: 700px) { .surveyos-enterprise-preview .analytics-studio-head { flex-direction:column; }.surveyos-enterprise-preview .analytics-studio-head button { width:100%; }.surveyos-enterprise-preview .analytics-studio-controls { grid-template-columns:1fr; } }

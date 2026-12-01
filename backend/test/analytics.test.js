@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aggregateQuestion, aggregateQuestions, numericStatistics } from '../src/analytics.js';
+import { aggregateQuestion, aggregateQuestions, crossTabulate, numericStatistics } from '../src/analytics.js';
 
 const records = [
   { answers: { mode: 'Car', tags: ['A', 'B'], age: '0', comment: 'same' } },
@@ -47,5 +47,30 @@ describe('P2A analytics contract', () => {
   it('supports empty datasets and independent expected statistics', () => {
     expect(aggregateQuestions([{ id: 'x', type: 'select' }], []) [0].missing).toBe(0);
     expect(numericStatistics(['0', '-2.5', '10', 'bad']).standardDeviationMethod).toBe('population');
+  });
+
+  it('calculates independent cross-tab counts and row percentages', () => {
+    const result = crossTabulate({ id: 'mode', label: 'Mode', type: 'select' }, { id: 'purpose', label: 'Purpose', type: 'select' }, [
+      { answers: { mode: 'Car', purpose: 'Work' } },
+      { answers: { mode: 'Car', purpose: 'Work' } },
+      { answers: { mode: 'Bus', purpose: 'Work' } },
+      { answers: { mode: 'Bus', purpose: 'Personal' } },
+      { answers: { mode: 'Car', purpose: '' } }
+    ], { measure: 'rowPercentage' });
+    expect(result.grandTotal).toBe(5);
+    expect(result.rowTotals.Car).toBe(3);
+    expect(result.columnTotals.Work).toBe(3);
+    expect(result.rows.find((row) => row.row === 'Car').cells.find((cell) => cell.column === 'Work')).toMatchObject({ count: 2, value: 66.67, denominator: 3 });
+    expect(result.denominator).toBe('row total');
+  });
+
+  it('preserves multi-select membership without silently normalising it', () => {
+    const result = crossTabulate({ id: 'tags', label: 'Tags', type: 'checkbox' }, { id: 'mode', label: 'Mode', type: 'select' }, [
+      { answers: { tags: ['A', 'B'], mode: 'Car' } },
+      { answers: { tags: ['A'], mode: 'Bus' } }
+    ]);
+    expect(result.rowTotals.A).toBe(2);
+    expect(result.rowTotals.B).toBe(1);
+    expect(result.multipleSelectionTreatment).toContain('may exceed distinct respondents');
   });
 });

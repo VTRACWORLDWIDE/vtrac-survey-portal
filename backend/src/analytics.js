@@ -67,3 +67,44 @@ export function aggregateQuestion(question, records, { topN = 20 } = {}) {
 export function aggregateQuestions(questions, records, options) {
   return questions.map((question) => aggregateQuestion(question, records, options));
 }
+
+function dimensionValues(value) {
+  const cleaned = cleanAnswer(value);
+  if (Array.isArray(cleaned)) return cleaned.length ? cleaned : ['(Missing)'];
+  return cleaned || '(Missing)';
+}
+
+export function crossTabulate(rowQuestion, columnQuestion, records, { measure = 'count', topN = 50 } = {}) {
+  if (!rowQuestion || !columnQuestion) throw new Error('Two analytical dimensions are required.');
+  if (rowQuestion.type === 'number' || columnQuestion.type === 'number') throw new Error('Numeric dimensions require bucketing and are not supported as cross-tab dimensions yet.');
+  const cells = new Map();
+  const rowTotals = new Map();
+  const columnTotals = new Map();
+  let eligible = 0;
+  for (const record of records) {
+    if (record.eligible === false) continue;
+    eligible += 1;
+    const rowValues = dimensionValues(record.answers?.[rowQuestion.id]);
+    const columnValues = dimensionValues(record.answers?.[columnQuestion.id]);
+    for (const row of (Array.isArray(rowValues) ? rowValues : [rowValues])) {
+      rowTotals.set(row, (rowTotals.get(row) || 0) + 1);
+      for (const column of (Array.isArray(columnValues) ? columnValues : [columnValues])) {
+        const key = `${row}\u0000${column}`;
+        cells.set(key, (cells.get(key) || 0) + 1);
+        columnTotals.set(column, (columnTotals.get(column) || 0) + 1);
+      }
+    }
+  }
+  const rows = [...rowTotals.keys()].sort().slice(0, topN);
+  const columns = [...columnTotals.keys()].sort().slice(0, topN);
+  const table = rows.map((row) => ({
+    row,
+    total: rowTotals.get(row) || 0,
+    cells: columns.map((column) => {
+      const count = cells.get(`${row}\u0000${column}`) || 0;
+      const denominator = measure === 'rowPercentage' ? rowTotals.get(row) : measure === 'columnPercentage' ? columnTotals.get(column) : eligible;
+      return { column, count, value: measure === 'count' ? count : percent(count, denominator || 0), denominator: denominator || 0 };
+    })
+  }));
+  return { row: { id: rowQuestion.id, label: rowQuestion.label }, column: { id: columnQuestion.id, label: columnQuestion.label }, measure, rows: table, columns, grandTotal: eligible, rowTotals: Object.fromEntries(rowTotals), columnTotals: Object.fromEntries(columnTotals), denominator: measure === 'count' ? 'eligible respondents' : measure === 'rowPercentage' ? 'row total' : measure === 'columnPercentage' ? 'column total' : 'eligible respondents', multipleSelectionTreatment: 'respondent counts; multi-select memberships are preserved and totals may exceed distinct respondents' };
+}

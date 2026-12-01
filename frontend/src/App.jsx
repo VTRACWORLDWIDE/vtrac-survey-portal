@@ -3521,6 +3521,7 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
               selectedProjectStatus={selectedProjectStatus}
               selectedProjectQuestions={selectedProjectQuestions}
               data={data}
+              authHeaders={authHeaders}
               clients={clients}
               users={users}
               vendors={vendors}
@@ -4327,6 +4328,7 @@ function EnterpriseAdminContent({
   selectedProjectStatus,
   selectedProjectQuestions,
   data,
+  authHeaders,
   clients,
   users,
   vendors,
@@ -4410,7 +4412,7 @@ function EnterpriseAdminContent({
           <P2BFilterToolbar filters={filters} filterOptions={filterOptions} onChange={onFilterChange} onApply={onApplyFilters} onReset={onResetFilters} />
           <div className="p2b-project-tabs"><button className={projectTab === 'summary' ? 'active' : ''} onClick={() => onOpenProject(selectedProject, 'summary')}>Overview</button><button className={projectTab === 'data' && dataTab === 'reports' ? 'active' : ''} onClick={() => { onSetDataTab('reports'); onOpenProject(selectedProject, 'data'); }}>Analytics</button><button className={projectTab === 'data' && dataTab !== 'reports' ? 'active' : ''} onClick={() => { onSetDataTab('table'); onOpenProject(selectedProject, 'data'); }}>Responses</button></div>
           {projectTab === 'summary' && <div className="p2b-project-summary"><div className="p2b-metric-grid"><P2BMetric label="Submitted responses" value={data?.totals?.total_samples || 0} detail="Active filter context" tone="teal" /><P2BMetric label="Questions" value={selectedProjectQuestions} detail="Configured questionnaire" tone="navy" /><P2BMetric label="Locations" value={data?.byLocation?.length || 0} detail="Observed survey locations" tone="blue" /><P2BMetric label="GPS coverage" value={data?.questionAnalytics?.gps?.valid != null ? `${Math.round((data.questionAnalytics.gps.valid / Math.max(data.questionAnalytics.gps.eligible, 1)) * 100)}%` : '-'} detail="Valid coordinates" tone="violet" /></div><div className="p2b-chart-grid"><TrendChartPanel title="Response trend" rows={data?.byDate || []} labelKey="date" valueKey="samples" /><DonutBreakdownPanel title="Location mix" rows={data?.byLocation || []} labelKey="location" valueKey="samples" /></div></div>}
-          {projectTab === 'data' && dataTab === 'reports' && <ProjectReport project={selectedProject} data={data} />}
+          {projectTab === 'data' && dataTab === 'reports' && <ProjectReport project={selectedProject} data={data} authHeaders={authHeaders} />}
           {projectTab === 'data' && dataTab !== 'reports' && <P2BSection title="Response coverage"><RecentTable rows={data?.recent || []} project={selectedProject} loading={loading} onView={() => {}} onEdit={() => {}} /></P2BSection>}
         </>
       )}
@@ -7645,7 +7647,36 @@ function SummaryRankCard({ title, rows, icon }) {
   );
 }
 
-function ProjectReport({ project, data }) {
+function AnalyticsStudio({ project, authHeaders }) {
+  const dimensions = (project?.questions || []).filter((question) => !hiddenQuestionIds.has(question.id) && question.type !== 'number' && question.type !== 'textarea');
+  const [rowQuestionId, setRowQuestionId] = useState(dimensions[0]?.id || '');
+  const [columnQuestionId, setColumnQuestionId] = useState(dimensions[1]?.id || dimensions[0]?.id || '');
+  const [measure, setMeasure] = useState('count');
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [working, setWorking] = useState(false);
+
+  async function runAnalysis() {
+    if (!rowQuestionId || !columnQuestionId || rowQuestionId === columnQuestionId) { setError('Choose two different categorical questions.'); return; }
+    setWorking(true); setError('');
+    try {
+      const params = new URLSearchParams({ projectId: String(project.id), rowQuestionId, columnQuestionId, measure });
+      const response = await fetch(`${apiBase}/api/analytics/crosstab?${params}`, { headers: authHeaders });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Unable to calculate cross-tabulation.');
+      setResult(payload.crossTab);
+    } catch (analysisError) { setResult(null); setError(analysisError.message); } finally { setWorking(false); }
+  }
+
+  return <section className="analytics-studio panel" aria-label="Advanced analytics studio">
+    <div className="analytics-studio-head"><div><span className="p2b-kicker">ADVANCED ANALYTICS STUDIO</span><h2>Cross-tabulation</h2><p>Compare two questionnaire dimensions using the authorised project response set.</p></div><button className="primary compact-button" onClick={runAnalysis} disabled={working || dimensions.length < 2}><Search size={15} /> {working ? 'Calculating' : 'Run analysis'}</button></div>
+    <div className="analytics-studio-controls"><label>Row dimension<select value={rowQuestionId} onChange={(event) => setRowQuestionId(event.target.value)}>{dimensions.map((question) => <option key={question.id} value={question.id}>{question.label}</option>)}</select></label><label>Column dimension<select value={columnQuestionId} onChange={(event) => setColumnQuestionId(event.target.value)}>{dimensions.map((question) => <option key={question.id} value={question.id}>{question.label}</option>)}</select></label><label>Measure<select value={measure} onChange={(event) => setMeasure(event.target.value)}><option value="count">Response count</option><option value="rowPercentage">Row percentage</option><option value="columnPercentage">Column percentage</option><option value="totalPercentage">Percentage of total</option></select></label></div>
+    {error && <p className="status error">{error}</p>}
+    {!dimensions.length || dimensions.length < 2 ? <p className="empty">At least two categorical questions are required for a cross-tabulation.</p> : result ? <div className="analytics-studio-result"><div className="analytics-studio-meta"><strong>{result.grandTotal.toLocaleString()} eligible respondents</strong><span>Denominator: {result.denominator}</span><span>{result.multipleSelectionTreatment}</span></div><div className="p2b-table-wrap"><table className="p2b-table"><thead><tr><th>{result.row.label}</th>{result.columns.map((column) => <th key={column}>{column}</th>)}<th>Total</th></tr></thead><tbody>{result.rows.map((row) => <tr key={row.row}><th>{row.row}</th>{row.cells.map((cell) => <td key={cell.column}>{measure === 'count' ? cell.count.toLocaleString() : `${cell.value}%`}</td>)}<td>{row.total.toLocaleString()}</td></tr>)}</tbody></table></div></div> : <p className="empty">Configure the dimensions and run an analysis.</p>}
+  </section>;
+}
+
+function ProjectReport({ project, data, authHeaders }) {
   const reportRows = data?.reportRows || data?.recent || [];
   const totalResponses = Number(data?.totals?.total_samples || reportRows.length);
   const questionReports = useMemo(
@@ -7667,6 +7698,7 @@ function ProjectReport({ project, data }) {
 
   return (
     <div className="auto-report">
+      <AnalyticsStudio project={project} authHeaders={authHeaders} />
       <div className="report-warning">
         Automated report based on submitted survey data. Review and clean records before using final client figures.
       </div>

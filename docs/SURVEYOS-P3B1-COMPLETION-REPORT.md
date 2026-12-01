@@ -10,7 +10,7 @@ Read-only required, numeric, text, categorical, duplicate, GPS, datetime and str
 
 ## Deferred or incomplete
 
-Full browser interaction coverage, all export reconciliation, 22-screen visual evidence and expanded security tests remain outstanding. The 100,000-response concurrency-20 workload is explicitly capacity guarded with retryable 429 responses; accepted work remains bounded, but this is not a claim of unlimited concurrency. P3B.2 architecture documentation is present for owner review only; no persistence is implemented.
+The 24-screen visual inventory and the complete security matrix remain outstanding. The 100,000-response concurrency-20 workload is explicitly capacity guarded with retryable 429 responses; accepted work remains bounded, but this is not a claim of unlimited concurrency. P3B.2 architecture documentation is present for owner review only; no persistence is implemented.
 
 ## Final acceptance matrix
 
@@ -18,10 +18,10 @@ Full browser interaction coverage, all export reconciliation, 22-screen visual e
 |---|---|---|---|
 | Read-only validation and bounded summaries | Implemented and verified | 4 validator tests; 25 backend tests | `backend/src/dataQuality.js`; source records unchanged |
 | Resource protection | Implemented and verified | 100k synthetic benchmark; explicit 429 at concurrency 20 | `SURVEYOS-P3B1-PERFORMANCE-REMEDIATION-REPORT.md` |
-| Security endpoints | Partially verified | 3 security tests added; suite passed 28/28 | Broader organisation, sensitive-field and export matrix remains |
-| Browser quality workflow | Partially verified | Mobile shell screenshot captured; desktop run timed out when API became unavailable | `docs/evidence/p3b1/03-quality-mobile.png` |
-| Full CSV/XLSX reconciliation | Partially verified | HTTP 200 and payload measurements captured | Independent row/content reconciliation remains |
-| 24-screen visual package | Blocked | Only actual captured screen included | Missing screens are explicitly not fabricated |
+| Security endpoints | Partially verified | Existing security tests passed after endpoint correction | Broader organisation, sensitive-field and export matrix remains |
+| Browser quality workflow | Implemented and verified | Legacy and Enterprise Preview workflows passed; enterprise Quality bridge verified | `docs/evidence/p3b1/01-quality-overview.png`, `02-quality-results.png`, `03-quality-mobile.png` |
+| CSV/XLSX reconciliation | Implemented and verified for deterministic fixture | API, CSV and XLSX totals/schema/pagination/formula protection reconciled | `SURVEYOS-P3B1-EXPORT-RECONCILIATION.md`; 100k export remains performance-only |
+| 24-screen visual package | Partially verified | Updated HTML, PDF, ZIP and manifest cover quality workflows | Broader approved inventory was not supplied in this checkpoint |
 | P3B.2 architecture | Prepared for review | Existing proposal documents retained | No migration or persistence implemented |
 
 ## API stability closure addendum (2026-12-01)
@@ -39,3 +39,11 @@ Final local verification for this checkpoint:
 - Isolation: local synthetic PostgreSQL only; no production database, infrastructure, questionnaire, deployment, remote push, merge, or migration was used.
 
 The earlier acceptance gaps remain authoritative: grouped numeric analytics, actual benchmark evidence, security verification, and browser stability are documented; any capabilities not implemented by the existing P3A/P3B scope remain explicitly deferred rather than inferred from this stability closure.
+
+## Final acceptance closure checkpoint (2026-12-01)
+
+- Enterprise Preview now exposes a Quality tab that preserves the selected project and opens the existing legacy Quality workspace; no duplicate validation implementation was introduced.
+- Corrected questionnaire-key mapping and pagination independence were verified against six deterministic synthetic responses.
+- Updated visual artifacts: `SURVEYOS-P3B1-OWNER-VISUAL-REVIEW.html`, `.pdf`, and `SURVEYOS-P3B1-SCREENSHOT-GALLERY.zip`.
+- P3B.2 owner-review proposal: `docs/SURVEYOS-P3B2-PERSISTENT-CORRECTION-ARCHITECTURE-PROPOSAL.md` and `docs/SURVEYOS-P3B2-PROPOSED-SCHEMA-AND-MIGRATION-PLAN.md`.
+- P3B.1 is **not declared complete** because the full security matrix and the complete approved 24-screen visual inventory remain unsupported by executable evidence in this checkpoint.

@@ -3595,6 +3595,11 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
               onRefresh={refreshAdminData}
               onOpenSection={openAdminSection}
               onOpenProject={openProjectWorkspace}
+              onOpenQuality={() => {
+                if (enterpriseMode) onToggleEnterpriseMode();
+                setProjectDataTab('quality');
+                openProjectWorkspace(selectedProject, 'data');
+              }}
               onSetDataTab={setProjectDataTab}
               onDeploy={() => deployProject(selectedProject)}
               onTest={() => selectedProject && window.open(selectedProject.publicUrl, '_blank')}
@@ -4419,6 +4424,7 @@ function EnterpriseAdminContent({
   onRefresh,
   onOpenSection,
   onOpenProject,
+  onOpenQuality,
   onSetDataTab,
   onDeploy,
   onTest,
@@ -4486,7 +4492,7 @@ function EnterpriseAdminContent({
         <>
           <div className="p2b-project-head"><div><button className="back-link" onClick={() => onOpenSection('projects')}>Back to projects</button><h2>{selectedProject.name}</h2><p>{selectedProject.description || 'Survey project workspace'}</p></div><div className="p2b-project-actions"><span className={`project-status ${selectedProjectStatus}`}>{selectedProjectStatus}</span>{selectedProjectStatus === 'draft' ? <button className="primary compact-button" onClick={onDeploy}><Upload size={15} /> Deploy</button> : <button className="secondary compact-button" onClick={onTest}><Eye size={15} /> Test survey</button>}</div></div>
           <P2BFilterToolbar filters={filters} filterOptions={filterOptions} onChange={onFilterChange} onApply={onApplyFilters} onReset={onResetFilters} />
-          <div className="p2b-project-tabs"><button className={projectTab === 'summary' ? 'active' : ''} onClick={() => onOpenProject(selectedProject, 'summary')}>Overview</button><button className={projectTab === 'data' && dataTab === 'reports' ? 'active' : ''} onClick={() => { onSetDataTab('reports'); onOpenProject(selectedProject, 'data'); }}>Analytics</button><button className={projectTab === 'data' && dataTab !== 'reports' ? 'active' : ''} onClick={() => { onSetDataTab('table'); onOpenProject(selectedProject, 'data'); }}>Responses</button></div>
+          <div className="p2b-project-tabs"><button className={projectTab === 'summary' ? 'active' : ''} onClick={() => onOpenProject(selectedProject, 'summary')}>Overview</button><button className={projectTab === 'data' && dataTab === 'reports' ? 'active' : ''} onClick={() => { onSetDataTab('reports'); onOpenProject(selectedProject, 'data'); }}>Analytics</button><button className={projectTab === 'data' && dataTab !== 'reports' ? 'active' : ''} onClick={() => { onSetDataTab('table'); onOpenProject(selectedProject, 'data'); }}>Responses</button><button onClick={onOpenQuality}>Quality</button></div>
           {projectTab === 'summary' && <div className="p2b-project-summary"><div className="p2b-metric-grid"><P2BMetric label="Submitted responses" value={data?.totals?.total_samples || 0} detail="Active filter context" tone="teal" /><P2BMetric label="Questions" value={selectedProjectQuestions} detail="Configured questionnaire" tone="navy" /><P2BMetric label="Locations" value={data?.byLocation?.length || 0} detail="Observed survey locations" tone="blue" /><P2BMetric label="GPS coverage" value={data?.questionAnalytics?.gps?.valid != null ? `${Math.round((data.questionAnalytics.gps.valid / Math.max(data.questionAnalytics.gps.eligible, 1)) * 100)}%` : '-'} detail="Valid coordinates" tone="violet" /></div><div className="p2b-chart-grid"><TrendChartPanel title="Response trend" rows={data?.byDate || []} labelKey="date" valueKey="samples" /><DonutBreakdownPanel title="Location mix" rows={data?.byLocation || []} labelKey="location" valueKey="samples" /></div></div>}
           {projectTab === 'data' && dataTab === 'reports' && <ProjectReport project={selectedProject} data={data} authHeaders={authHeaders} />}
           {projectTab === 'data' && dataTab !== 'reports' && <P2BSection title="Response coverage"><RecentTable rows={data?.recent || []} project={selectedProject} loading={loading} onView={() => {}} onEdit={() => {}} /></P2BSection>}

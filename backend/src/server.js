@@ -1100,6 +1100,42 @@ function standardisationNormalise(value) {
   return String(value ?? '').trim().toLocaleLowerCase();
 }
 
+function standardisationComparable(value) {
+  return standardisationNormalise(value).replace(/[\s\u2010-\u2015_.,/]+/g, '');
+}
+
+function boundedEditDistance(left, right) {
+  const a = standardisationComparable(left); const b = standardisationComparable(right);
+  if (!a || !b) return Math.max(a.length, b.length);
+  const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    let diagonal = previous[0]; previous[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const above = previous[j]; const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      previous[j] = Math.min(previous[j] + 1, previous[j - 1] + 1, diagonal + cost); diagonal = above;
+    }
+  }
+  return previous[b.length];
+}
+
+function standardisationSimilaritySuggestions(items) {
+  const maxCandidates = Math.min(Math.max(Number(process.env.STANDARDISATION_MAX_SIMILARITY_CANDIDATES || 200), 20), 1000);
+  const threshold = Math.min(Math.max(Number(process.env.STANDARDISATION_SIMILARITY_THRESHOLD || 0.82), 0.5), 0.99);
+  const candidates = items.slice(0, maxCandidates); const suggestions = new Map();
+  for (let i = 0; i < candidates.length; i += 1) for (let j = i + 1; j < candidates.length; j += 1) {
+    const left = candidates[i].originalValue; const right = candidates[j].originalValue;
+    if (standardisationNormalise(left) === standardisationNormalise(right)) continue;
+    const maxLength = Math.max(standardisationComparable(left).length, standardisationComparable(right).length, 1);
+    const score = 1 - (boundedEditDistance(left, right) / maxLength);
+    if (score < threshold) continue;
+    const reason = standardisationComparable(left) === standardisationComparable(right) ? 'punctuation/formatting similarity' : `similar spelling (${Math.round(score * 100)}% similarity)`;
+    const leftEntry = suggestions.get(JSON.stringify(left)) || []; const rightEntry = suggestions.get(JSON.stringify(right)) || [];
+    leftEntry.push({ value: right, score: Number(score.toFixed(3)), reason }); rightEntry.push({ value: left, score: Number(score.toFixed(3)), reason });
+    suggestions.set(JSON.stringify(left), leftEntry); suggestions.set(JSON.stringify(right), rightEntry);
+  }
+  return suggestions;
+}
+
 function standardisationValueKey(value) {
   return JSON.stringify(value === undefined ? null : value);
 }
@@ -1175,6 +1211,8 @@ app.get('/api/projects/:id/standardisation/questions/:questionKey/values', requi
     const groups = new Map();
     for (const item of counts.values()) { const group = groups.get(item.normalized) || []; group.push(item); groups.set(item.normalized, group); }
     const values = Array.from(counts.values()).map((item) => ({ ...item, percentage: total ? Number(((item.count / total) * 100).toFixed(2)) : 0, potentialVariants: (groups.get(item.normalized) || []).filter((other) => other.originalValue !== item.originalValue).map((other) => other.originalValue) }));
+    const similaritySuggestions = standardisationSimilaritySuggestions(values);
+    for (const item of values) item.similaritySuggestions = similaritySuggestions.get(JSON.stringify(item.originalValue)) || [];
     values.sort((a, b) => b.count - a.count || a.originalValue.localeCompare(b.originalValue));
     const search = String(req.query.search || '').toLocaleLowerCase();
     const filtered = search ? values.filter((item) => item.originalValue.toLocaleLowerCase().includes(search) || item.normalized.includes(search)) : values;

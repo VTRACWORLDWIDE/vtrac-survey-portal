@@ -10,6 +10,7 @@ Implemented the minimum analytical standardisation foundation:
 - Question-definition fingerprinting to detect stale or changed questionnaire fields.
 - Distinct-value, frequency, percentage, missing and invalid-value analysis.
 - Case/whitespace variant suggestions without automatic application.
+- Bounded configurable edit-distance, punctuation and minor-spelling suggestions with reasons; suggestions remain advisory.
 - Exact-value mapping drafts with manual confirmation.
 - Versioned mapping sets with draft, published, superseded and reversed states.
 - Transactional publication and reversal with row locking.
@@ -20,6 +21,10 @@ Implemented the minimum analytical standardisation foundation:
 - Review-only additive migration with migration history table and advisory lock.
 
 No route updates or deletes `survey_responses`. Numeric, factual, GPS, timestamp and respondent fields are not standardised.
+
+## Isolated migration verification
+
+The migration was executed twice against a fresh local PostgreSQL test container. Fresh creation succeeded, repeat execution succeeded with no duplicate migration-history row, and `schema_migrations`, `analytical_mapping_sets`, and `analytical_category_mappings` were verified. The temporary database contained only synthetic test schema/data and was stopped afterward. No production migration was run.
 
 ## Database changes
 
@@ -37,6 +42,7 @@ Tables: `schema_migrations`, `analytical_mapping_sets`, and `analytical_category
 - Backend regression suite: **31/31 tests passed across 6 files** using the isolated PostgreSQL container at `127.0.0.1:55433`; container stopped after testing.
 - Existing raw-response regression and Excel metadata compatibility: passed.
 - Source-response modification check: implementation performs no response update/delete.
+- Migration fresh/repeat verification: passed.
 
 ## Security verification
 

@@ -1076,6 +1076,8 @@ app.get('/api/quality/questions', requireAdmin, requireAnyAdminPermission('quali
   try {
     const projectId = String(req.query.projectId || '');
     if (!projectId || !adminCanAccessProject(req.admin, projectId)) return res.status(403).json({ error: 'This project is not assigned to your account.' });
+    const project = await query('SELECT id FROM survey_projects WHERE id = $1 LIMIT 1', [projectId]);
+    if (!project.rows[0]) return res.status(404).json({ error: 'Survey project not found.' });
     const result = await query(`SELECT id, question_key, label, type, options, required, sort_order FROM survey_questions WHERE project_id = $1 ORDER BY sort_order, id`, [projectId]);
     const questions = result.rows.map((row) => ({ ...row, id: String(row.id), options: Array.isArray(row.options) ? row.options : [] }));
     res.json({ projectId, questions, defaultRules: defaultQualityRules(questions) });
@@ -1093,6 +1095,8 @@ app.post('/api/quality/validate', requireAdmin, requireAnyAdminPermission('quali
   try {
     const projectId = String(req.body?.projectId || '');
     if (!projectId || !adminCanAccessProject(req.admin, projectId)) return res.status(403).json({ error: 'This project is not assigned to your account.' });
+    const project = await query('SELECT id FROM survey_projects WHERE id = $1 LIMIT 1', [projectId]);
+    if (!project.rows[0]) return res.status(404).json({ error: 'Survey project not found.' });
     const questionResult = await query(`SELECT id, question_key, label, type, options, required, sort_order FROM survey_questions WHERE project_id = $1 ORDER BY sort_order, id`, [projectId]);
     const questions = questionResult.rows.map((row) => ({ ...row, id: String(row.id), options: Array.isArray(row.options) ? row.options : [] }));
     const rules = validateRuleConfiguration(req.body?.rules || defaultQualityRules(questions), questions);
@@ -1117,7 +1121,10 @@ app.post('/api/quality/validate', requireAdmin, requireAnyAdminPermission('quali
       res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(`surveyos-quality-${projectId}.xlsx`); await workbook.xlsx.write(res); res.end(); return;
     }
     res.json(output);
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (/Rule|question|numeric measure|supported category|invalid/i.test(String(error.message || ''))) return res.status(400).json({ error: error.message });
+    next(error);
+  }
 });
 
 app.get('/api/dashboard/options', requireAdmin, requireAnyAdminPermission('responses.view', 'analytics.view'), async (req, res, next) => {

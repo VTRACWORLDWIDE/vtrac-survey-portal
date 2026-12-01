@@ -2812,7 +2812,7 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
     try {
       const response = await fetch(`${apiBase}/api/quality/validate`, { method: 'POST', headers: { ...authHeaders, 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: selectedProject.id, rules: qualityRules }) });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Unable to run validation.');
+      if (!response.ok) throw new Error(response.status === 429 ? `${payload.error || 'Validation capacity is busy.'} Please retry in ${payload.retryAfterSeconds || 2} seconds.` : (payload.error || 'Unable to run validation.'));
       setQualityReport(payload);
       setStatus(`Validation complete: ${payload.totalIssueOccurrences} finding${payload.totalIssueOccurrences === 1 ? '' : 's'}.`);
     } catch (error) { setStatus(error.message); } finally { setQualityWorking(false); }

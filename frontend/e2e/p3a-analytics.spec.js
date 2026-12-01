@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const apiUrl = process.env.P1_API_URL || 'http://127.0.0.1:8081';
+const evidenceDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../docs/evidence/p3a');
 
 async function token(request) {
   const response = await request.post(`${apiUrl}/api/admin/login`, { data: { username: 'admin', password: 'test-admin-password' } });
@@ -40,6 +43,7 @@ test('P3A chart, numeric analysis and export interactions reconcile', async ({ p
   await studio.getByLabel('Statistic').selectOption('mean');
   await studio.getByRole('button', { name: 'Run numeric analysis' }).click();
   await expect(studio.locator('.numeric-studio .p2b-table tbody')).toBeVisible();
+  await page.screenshot({ path: path.join(evidenceDirectory, '05-grouped-numeric.png'), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
 

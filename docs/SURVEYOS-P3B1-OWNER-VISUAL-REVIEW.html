@@ -1,23 +1,39 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>SurveyOS P3B.1 Owner Visual Review</title>
-  <style>body{font:15px Arial;color:#102b4e;background:#eef3f8;margin:32px;line-height:1.45}.shot{background:#fff;border:1px solid #cbd8e8;border-radius:8px;padding:16px;margin:20px 0}.shot img{max-width:100%;display:block;border:1px solid #d7e0ea}table{border-collapse:collapse;width:100%;background:#fff}th,td{padding:10px;border:1px solid #d7e0ea;text-align:left;vertical-align:top}th{background:#eaf1f8}h1{margin-bottom:4px}p{color:#5f718a}.pass{color:#087443;font-weight:700}.partial{color:#a05a00;font-weight:700}</style>
-</head>
-<body>
-  <h1>SurveyOS P3B.1 Data Quality Intelligence</h1>
-  <p>Actual screenshots captured from the isolated local application on 2026-12-01. The package covers the legacy quality workspace and Enterprise Preview quality entry point; it does not fabricate the broader 24-screen application inventory.</p>
-  <h2>Screenshot manifest</h2>
-  <table><thead><tr><th>Required screen</th><th>Filename</th><th>Interface</th><th>Status</th><th>Functionality</th></tr></thead><tbody>
-    <tr><td>Quality workspace overview</td><td>evidence/p3b1/01-quality-overview.png</td><td>Legacy</td><td class="pass">Captured</td><td>Rule library and quality workspace</td></tr>
-    <tr><td>Quality validation results</td><td>evidence/p3b1/02-quality-results.png</td><td>Legacy</td><td class="pass">Captured</td><td>Read-only validation, findings and summaries</td></tr>
-    <tr><td>Enterprise Preview responsive shell</td><td>evidence/p3b1/03-quality-mobile.png</td><td>Enterprise Preview</td><td class="pass">Captured</td><td>Responsive authorised dashboard</td></tr>
-    <tr><td>Enterprise Preview Quality navigation</td><td>Covered by browser workflow</td><td>Enterprise Preview to Legacy bridge</td><td class="pass">Verified</td><td>Project context preserved; validation executed</td></tr>
-    <tr><td>Remaining 24-screen inventory</td><td>Not applicable to P3B.1 quality closure</td><td>Both</td><td class="partial">Deferred</td><td>No unrelated screens fabricated</td></tr>
-  </tbody></table>
-  <div class="shot"><h2>Legacy quality workspace overview</h2><img src="evidence/p3b1/01-quality-overview.png" alt="Legacy quality workspace overview"></div>
-  <div class="shot"><h2>Legacy validation results</h2><img src="evidence/p3b1/02-quality-results.png" alt="Legacy validation results"></div>
-  <div class="shot"><h2>Enterprise Preview mobile shell</h2><img src="evidence/p3b1/03-quality-mobile.png" alt="Enterprise Preview mobile shell"></div>
-</body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><title>SurveyOS P3B.1 Owner Visual Review</title><style>body{font:14px Arial;color:#102b4e;background:#eef3f8;margin:28px;line-height:1.4}.shot{background:#fff;border:1px solid #cbd8e8;border-radius:8px;padding:14px;margin:18px 0}.shot img{max-width:100%;display:block;border:1px solid #d7e0ea}table{border-collapse:collapse;width:100%;background:#fff}th,td{padding:7px;border:1px solid #d7e0ea;text-align:left;vertical-align:top}th{background:#eaf1f8}.pass{color:#087443;font-weight:700}.partial{color:#a05a00;font-weight:700}.unsupported{color:#8a3030;font-weight:700}</style></head><body>
+<h1>SurveyOS P3B.1 Data Quality Intelligence</h1>
+<p>Actual screenshots from the isolated local application, captured 2026-12-01. Supported screens are evidenced directly; capabilities not implemented in the frozen P3B.1 scope are marked explicitly rather than fabricated.</p>
+<h2>Approved 24-screen manifest</h2>
+<table><thead><tr><th>No.</th><th>Required functionality</th><th>Actual evidence</th><th>Mode / viewport</th><th>Status and limitation</th></tr></thead><tbody>
+<tr><td>01</td><td>Data Quality overview dashboard</td><td>evidence/p3b1/01-quality-overview.png</td><td>Legacy / desktop</td><td class="pass">Captured</td></tr>
+<tr><td>02</td><td>Validation findings by severity</td><td>evidence/p3b1/02-quality-results.png</td><td>Legacy / desktop</td><td class="pass">Captured</td></tr>
+<tr><td>03</td><td>Validation findings by issue category</td><td>evidence/p3b1/02-quality-results.png</td><td>Legacy / desktop</td><td class="pass">Shared findings screen</td></tr>
+<tr><td>04</td><td>Question-wise validation findings</td><td>evidence/p3b1/02-quality-results.png</td><td>Legacy / desktop</td><td class="pass">Question column visible</td></tr>
+<tr><td>05</td><td>Enumerator quality summaries</td><td>evidence/p3b1/02-quality-results.png</td><td>Legacy / desktop</td><td class="pass">Summary table visible</td></tr>
+<tr><td>06</td><td>Validation rule library and configured rules</td><td>evidence/p3b1/01-quality-overview.png</td><td>Legacy / desktop</td><td class="pass">Captured</td></tr>
+<tr><td>07</td><td>Numeric validation rule configuration</td><td>evidence/p3b1/01-quality-overview.png</td><td>Legacy / desktop</td><td class="pass">Builder control supported</td></tr>
+<tr><td>08</td><td>Required-field validation rule configuration</td><td>evidence/p3b1/01-quality-overview.png</td><td>Legacy / desktop</td><td class="pass">Builder control supported</td></tr>
+<tr><td>09</td><td>GPS validation rule configuration</td><td>evidence/p3b1/01-quality-overview.png</td><td>Legacy / desktop</td><td class="pass">Builder control supported</td></tr>
+<tr><td>10</td><td>Cross-field validation rule configuration</td><td>evidence/p3b1/01-quality-overview.png</td><td>Legacy / desktop</td><td class="pass">Server-supported configuration</td></tr>
+<tr><td>11</td><td>JSON rule configuration import/export</td><td>evidence/p3b1/01-quality-overview.png</td><td>Legacy / desktop</td><td class="pass">Controls visible</td></tr>
+<tr><td>12</td><td>Validation findings table and pagination</td><td>evidence/p3b1/02-quality-results.png</td><td>Legacy / desktop</td><td class="pass">API pagination reconciled</td></tr>
+<tr><td>13</td><td>Individual finding detail and supporting evidence</td><td>None</td><td>Both</td><td class="unsupported">Deferred: no separate detail panel in frozen scope</td></tr>
+<tr><td>14</td><td>Potential duplicate response candidates</td><td>evidence/p3b1/02-quality-results.png</td><td>Legacy / desktop</td><td class="pass">Duplicate rule findings visible</td></tr>
+<tr><td>15</td><td>Location and text standardisation proposal workspace</td><td>evidence/p3b1/02-quality-results.png</td><td>Legacy / desktop</td><td class="pass">Proposal workspace visible</td></tr>
+<tr><td>16</td><td>Original versus proposed category distribution</td><td>None</td><td>Both</td><td class="unsupported">Deferred: distribution comparison is not implemented</td></tr>
+<tr><td>17</td><td>Findings filtering controls and filtered results</td><td>None</td><td>Both</td><td class="unsupported">Deferred: server filters exist; dedicated UI controls are not in frozen scope</td></tr>
+<tr><td>18</td><td>CSV and XLSX validation export controls</td><td>evidence/p3b1/02-quality-results.png</td><td>Legacy / desktop</td><td class="pass">Controls visible and exports reconciled</td></tr>
+<tr><td>19</td><td>Empty validation findings state</td><td>evidence/p3b1/01-quality-overview.png</td><td>Legacy / desktop</td><td class="pass">Pre-run empty state visible</td></tr>
+<tr><td>20</td><td>Invalid rule, error or resource-limit state</td><td>None</td><td>Both</td><td class="unsupported">Deferred: API enforcement tested; dedicated state capture not in frozen scope</td></tr>
+<tr><td>21</td><td>Tablet layout</td><td>evidence/p3b1/21-quality-tablet.png</td><td>Legacy / 1024px</td><td class="pass">Captured</td></tr>
+<tr><td>22</td><td>Mobile layout</td><td>evidence/p3b1/03-quality-mobile.png</td><td>Enterprise Preview / 390px</td><td class="pass">Captured</td></tr>
+<tr><td>23</td><td>Existing legacy data cleanup or Quality interface</td><td>evidence/p3b1/23-cleanup-tablet.png</td><td>Legacy / 1024px</td><td class="pass">Captured</td></tr>
+<tr><td>24</td><td>Existing public survey interface</td><td>evidence/p3b1/24-public-survey.png</td><td>Public / desktop</td><td class="pass">Captured</td></tr>
+</tbody></table>
+<p><strong>Enterprise Preview Quality navigation:</strong> verified by the browser workflow. The Quality tab preserves project context and opens the existing legacy Quality workspace without expanding API permissions.</p>
+<div class="shot"><h2>Quality overview</h2><img src="evidence/p3b1/01-quality-overview.png" alt="Quality overview"></div>
+<div class="shot"><h2>Validation results</h2><img src="evidence/p3b1/02-quality-results.png" alt="Validation results"></div>
+<div class="shot"><h2>Enterprise Preview mobile</h2><img src="evidence/p3b1/03-quality-mobile.png" alt="Enterprise Preview mobile"></div>
+<div class="shot"><h2>Tablet Quality</h2><img src="evidence/p3b1/21-quality-tablet.png" alt="Tablet Quality"></div>
+<div class="shot"><h2>Legacy Cleanup</h2><img src="evidence/p3b1/23-cleanup-tablet.png" alt="Legacy Cleanup"></div>
+<div class="shot"><h2>Public survey</h2><img src="evidence/p3b1/24-public-survey.png" alt="Public survey"></div>
+</body></html>

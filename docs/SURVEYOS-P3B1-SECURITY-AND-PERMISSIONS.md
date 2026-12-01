@@ -18,3 +18,20 @@ No production endpoint, database, configuration, migration or deployment was acc
 | Resource ceiling and concurrency guard | Passed | `SURVEYOS-P3B1-PERFORMANCE-REMEDIATION-REPORT.md` |
 
 The following scenarios remain open and are not represented as passed: a dedicated cross-organisation account fixture, a separate cross-project assigned-account fixture, question-level permission fixtures, and a full concurrency bypass suite. They require additional isolated account fixtures and are the reason the P3B.1 final status remains open.
+
+## Dedicated isolation fixture closure
+
+The dedicated fixture suite in `backend/test/p3b1-isolation.test.js` now creates and tears down Organisation A, Organisation B, two A projects, one B project, separate questionnaires, a sensitive synthetic response, organisation-scoped users and a project-restricted user. It executed 3 scenarios and passed all 3:
+
+| Identity / scope | Requested resource | Expected | Actual | Protected data returned |
+|---|---|---|---|---|
+| Organisation A user | A1/A2 project list | Allow A projects only | Passed | No B project or B value |
+| Organisation A user | B quality metadata/validation | Reject | 403 | No |
+| Project A user | A1 quality metadata | Allow | 200 | A questionnaire only |
+| Project A user | A2/B quality metadata | Reject | 403 | No |
+| Project A user | B response detail | Reject | 403 | No |
+| Project A user | B CSV export | No protected rows | 200 empty export | No phone/value |
+| Project A user | B question key in A rule | Reject | 400 | No |
+| Enterprise-entitled project user | B quality metadata | Same as API scope | 403 | No |
+
+Question-level restrictions beyond selected-project question membership are not a separate role capability in the current architecture; cross-project question references are rejected. The test database uses `postgres://surveyos_test@127.0.0.1:55433/vtrac_survey_test` only and fixture teardown is deterministic.

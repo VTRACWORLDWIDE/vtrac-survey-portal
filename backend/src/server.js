@@ -170,9 +170,14 @@ app.post('/api/admin/login', (req, res) => {
     });
   }
   return authenticateStaffLogin(identifier, password)
-    .then((staff) => {
+    .then(async (staff) => {
       if (!staff) return res.status(401).json({ error: 'Invalid staff login.' });
-      const assignedProjectIds = Array.isArray(staff.assigned_project_ids) ? staff.assigned_project_ids.map(String) : [];
+      let assignedProjectIds = Array.isArray(staff.assigned_project_ids) ? staff.assigned_project_ids.map(String) : [];
+      const staffRole = phaseOneRoles.find((item) => item.key === normalizePlatformRoleKey(staff.role));
+      if (staffRole?.scope === 'organisation' && staff.organisation_id) {
+        const organisationProjects = await query('SELECT id FROM survey_projects WHERE organisation_id = $1 ORDER BY id', [staff.organisation_id]);
+        assignedProjectIds = organisationProjects.rows.map((row) => String(row.id));
+      }
       const enterprisePreview = canUseEnterprisePreview(staff.username, staff.email);
       res.json({
         token: createToken(staff.username, staff.role, null, { displayName: staff.display_name, email: staff.email, employeeCode: staff.employee_code, assignedProjectIds, enterprisePreview }),
@@ -3626,8 +3631,6 @@ function roleHasPermission(role, permission) {
 function assignedProjectIdsForAdmin(admin = {}) {
   const normalizedRole = normalizePlatformRoleKey(admin.role);
   if (admin.role === 'admin' || normalizedRole === 'platformSuperAdmin') return null;
-  const roleDefinition = phaseOneRoles.find((item) => item.key === normalizedRole || item.key === admin.role);
-  if (!['project', 'vendor', 'client'].includes(roleDefinition?.scope)) return null;
   return Array.isArray(admin.assignedProjectIds) ? admin.assignedProjectIds.map(String).filter(Boolean) : [];
 }
 

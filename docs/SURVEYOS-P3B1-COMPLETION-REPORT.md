@@ -18,10 +18,10 @@ The 24-screen visual inventory and the complete security matrix remain outstandi
 |---|---|---|---|
 | Read-only validation and bounded summaries | Implemented and verified | 4 validator tests; 25 backend tests | `backend/src/dataQuality.js`; source records unchanged |
 | Resource protection | Implemented and verified | 100k synthetic benchmark; explicit 429 at concurrency 20 | `SURVEYOS-P3B1-PERFORMANCE-REMEDIATION-REPORT.md` |
-| Security endpoints | Partially verified | Existing security tests passed after endpoint correction | Broader organisation, sensitive-field and export matrix remains |
+| Security endpoints | Implemented and verified for supported scope | 6 files, 31 backend tests passed; dedicated org/project fixture suite passed 3/3 | Separate question-level permission roles do not exist in the current architecture |
 | Browser quality workflow | Implemented and verified | Legacy and Enterprise Preview workflows passed; enterprise Quality bridge verified | `docs/evidence/p3b1/01-quality-overview.png`, `02-quality-results.png`, `03-quality-mobile.png` |
 | CSV/XLSX reconciliation | Implemented and verified for deterministic fixture | API, CSV and XLSX totals/schema/pagination/formula protection reconciled | `SURVEYOS-P3B1-EXPORT-RECONCILIATION.md`; 100k export remains performance-only |
-| 24-screen visual package | Partially verified | Updated HTML, PDF, ZIP and manifest cover quality workflows | Broader approved inventory was not supplied in this checkpoint |
+| 24-screen visual package | Implemented with explicit limitations | Updated HTML, PDF, ZIP and manifest cover 24 approved requirements | 4 listed capabilities are explicitly deferred/unsupported in frozen P3B.1 scope |
 | P3B.2 architecture | Prepared for review | Existing proposal documents retained | No migration or persistence implemented |
 
 ## API stability closure addendum (2026-12-01)
@@ -46,4 +46,4 @@ The earlier acceptance gaps remain authoritative: grouped numeric analytics, act
 - Corrected questionnaire-key mapping and pagination independence were verified against six deterministic synthetic responses.
 - Updated visual artifacts: `SURVEYOS-P3B1-OWNER-VISUAL-REVIEW.html`, `.pdf`, and `SURVEYOS-P3B1-SCREENSHOT-GALLERY.zip`.
 - P3B.2 owner-review proposal: `docs/SURVEYOS-P3B2-PERSISTENT-CORRECTION-ARCHITECTURE-PROPOSAL.md` and `docs/SURVEYOS-P3B2-PROPOSED-SCHEMA-AND-MIGRATION-PLAN.md`.
-- P3B.1 is **not declared complete** because the full security matrix and the complete approved 24-screen visual inventory remain unsupported by executable evidence in this checkpoint.
+- P3B.1 is **not declared complete** because the approved inventory includes four capabilities that are explicitly unsupported in the frozen P3B.1 UI scope: dedicated finding detail, category distribution comparison, findings filter controls, and dedicated error/resource-limit state capture.

@@ -10,4 +10,4 @@ Read-only required, numeric, text, categorical, duplicate, GPS, datetime and str
 
 ## Deferred or incomplete
 
-Full browser interaction coverage, all export reconciliation, 22-screen visual evidence, isolated P3B benchmark matrix, expanded security tests, and final acceptance report remain outstanding. P3B.2 architecture documentation is present for owner review only; no persistence is implemented.
+Full browser interaction coverage, all export reconciliation, 22-screen visual evidence, isolated P3B benchmark matrix, expanded security tests, and final acceptance report remain outstanding. The benchmark harness found a high-finding scalability blocker: full findings are materialised before pagination. P3B.2 architecture documentation is present for owner review only; no persistence is implemented.

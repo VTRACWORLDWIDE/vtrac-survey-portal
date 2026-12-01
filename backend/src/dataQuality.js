@@ -146,17 +146,17 @@ export function validateResponses({ projectId, questions, responses, rules }) {
     }
   }
 
-  const bySeverity = {}; const byCategory = {}; const byQuestion = {}; const byEnumerator = new Map();
+  const bySeverity = {}; const byCategory = {}; const byQuestion = {}; const byEnumerator = new Map(); const responseEnumerator = new Map(responses.map((response) => [String(response.id), response.enumerator_name || '(Unattributed)']));
   for (const response of responses) byEnumerator.set(response.enumerator_name || '(Unattributed)', { enumerator: response.enumerator_name || '(Unattributed)', evaluated: (byEnumerator.get(response.enumerator_name || '(Unattributed)')?.evaluated || 0) + 1, affected: 0, findings: 0, categories: {} });
   for (const item of findings) {
     bySeverity[item.severity] = (bySeverity[item.severity] || 0) + 1;
     byCategory[item.category] = (byCategory[item.category] || 0) + 1;
     const question = item.questionId || '(response)'; byQuestion[question] = (byQuestion[question] || 0) + 1;
-    const owner = responses.find((response) => String(response.id) === item.responseId)?.enumerator_name || '(Unattributed)';
+    const owner = responseEnumerator.get(item.responseId) || '(Unattributed)';
     const summary = byEnumerator.get(owner) || { enumerator: owner, evaluated: 0, affected: 0, findings: 0, categories: {} };
     summary.findings += 1; summary.categories[item.category] = (summary.categories[item.category] || 0) + 1; byEnumerator.set(owner, summary);
   }
-  const affectedByEnumerator = new Map(); findings.forEach((item) => { const key = responses.find((response) => String(response.id) === item.responseId)?.enumerator_name || '(Unattributed)'; const set = affectedByEnumerator.get(key) || new Set(); set.add(item.responseId); affectedByEnumerator.set(key, set); });
+  const affectedByEnumerator = new Map(); findings.forEach((item) => { const key = responseEnumerator.get(item.responseId) || '(Unattributed)'; const set = affectedByEnumerator.get(key) || new Set(); set.add(item.responseId); affectedByEnumerator.set(key, set); });
   for (const [key, summary] of byEnumerator) summary.affected = affectedByEnumerator.get(key)?.size || 0;
   const standardisation = [];
   for (const question of questions.filter((item) => ['text', 'textarea', 'select', 'radio'].includes(item.type))) {

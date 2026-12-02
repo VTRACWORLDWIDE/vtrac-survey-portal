@@ -1120,7 +1120,11 @@ function SurveyForm({ projectSlug }) {
               .map((question, index) => (
               <QuestionInput
                 key={question.id}
-                question={{ ...question, options: locationDependentOptions(question, form.answers?.survey_location || form.location, config, projectSlug) ?? question.options }}
+                question={{
+                  ...question,
+                  type: question.id === 'direction_of_movement' ? 'radio' : question.type,
+                  options: locationDependentOptions(question, form.answers?.survey_location || form.location, config, projectSlug) ?? question.options
+                }}
                 index={index}
                 value={form.answers[question.id] || ''}
                 onChange={(value) => updateAnswer(question.id, value)}

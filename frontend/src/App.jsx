@@ -2115,6 +2115,7 @@ function ClientDashboard({ token, onLogout }) {
   const [filters, setFilters] = useState({ dateFrom: '', dateTo: '' });
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const dashboardRequestRef = useRef(0);
   const authHeaders = { Authorization: `Bearer ${token}` };
   const selectedProject = projects.find((project) => String(project.id) === String(selectedId)) || projects[0];
   const totalSamples = Number(data?.totals?.total_samples || 0);
@@ -2725,6 +2726,7 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
 
   useEffect(() => {
     if (!selectedProject) return;
+    setData(null);
     setGeneralDraft({
       name: selectedProject.name || '',
       description: selectedProject.description || '',
@@ -2887,13 +2889,18 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
 
   async function loadDashboard() {
     if (!isPortfolioSection && !selectedProject) return;
+    const requestId = ++dashboardRequestRef.current;
+    const requestProjectId = !isPortfolioSection ? String(selectedProject?.id || '') : '';
     setLoading(true);
     try {
-      const response = await fetch(`${apiBase}/api/dashboard?${queryString}`, { headers: authHeaders });
+      const params = new URLSearchParams(queryString);
+      if (requestProjectId) params.set('projectId', requestProjectId);
+      const response = await fetch(`${apiBase}/api/dashboard?${params.toString()}`, { headers: authHeaders });
       if (response.status === 401) return onLogout();
-      setData(await response.json());
+      const payload = await response.json();
+      if (requestId === dashboardRequestRef.current) setData(payload);
     } finally {
-      setLoading(false);
+      if (requestId === dashboardRequestRef.current) setLoading(false);
     }
   }
 

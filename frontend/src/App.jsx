@@ -693,7 +693,14 @@ function SurveyForm({ projectSlug }) {
 
   function update(field, value) {
     activateCaptureModules();
-    setForm((current) => ({ ...current, [field]: value }));
+    setForm((current) => {
+      if (field !== 'location' || current.location === value) return { ...current, [field]: value };
+      const nextAnswers = { ...current.answers };
+      (config.questions || []).forEach((question) => {
+        if (locationDependentOptions(question, value, config, projectSlug)) delete nextAnswers[question.id];
+      });
+      return { ...current, [field]: value, answers: nextAnswers };
+    });
   }
 
   function updateAnswer(questionId, value) {
@@ -1100,7 +1107,7 @@ function SurveyForm({ projectSlug }) {
               .map((question, index) => (
               <QuestionInput
                 key={question.id}
-                question={question}
+                question={{ ...question, options: locationDependentOptions(question, form.location, config, projectSlug) ?? question.options }}
                 index={index}
                 value={form.answers[question.id] || ''}
                 onChange={(value) => updateAnswer(question.id, value)}
@@ -1427,6 +1434,37 @@ function questionAppliesToLocation(questionId, location = '') {
   if (isArrival && departureQuestionIds.has(questionId)) return false;
   if (isDeparture && arrivalQuestionIds.has(questionId)) return false;
   return true;
+}
+
+const RAGI_GUDDA_DIRECTION_OPTIONS = {
+  'ragigudda': ['Towards RV Road / Banashankari', 'Towards JP Nagar / Bannerghatta Road'],
+  'ragi gudda': ['Towards RV Road / Banashankari', 'Towards JP Nagar / Bannerghatta Road'],
+  'rose garden junction, rv road': ['Towards South End Circle', 'Towards Banashankari', 'Towards Jayanagar', 'Towards Pipeline Road'],
+  'sarakki junction': ['Towards Banashankari', 'Towards Konanakunte / Kanakapura Road', 'Towards JP Nagar / Outer Ring Road', 'Towards Kadirenahalli / Outer Ring Road'],
+  'konankunte cross': ['Towards Sarakki Junction', 'Towards Kanakapura / Raghuvanahalli', 'Towards Konanakunte Main Road'],
+  'a to b junction': ['Towards Konanakunte Cross', 'Towards Vajarahalli / Kanakapura Road', 'Towards Tippu Circle / BDA 60 ft Road'],
+  '80 ft road': ['Towards Konanakunte / Sarakki', 'Towards Thalaghattapura / Kanakapura', 'Towards Gubbalala / 80 ft Road'],
+  '100 ft road': ['Towards Vajarahalli / Sarakki', 'Towards Thalaghattapura / NICE Road', 'Towards Turahalli / 100 ft Road'],
+  'nice road': ['Towards Bengaluru / Thalaghattapura', 'Towards Kanakapura']
+};
+
+function normaliseDirectionLocation(value = '') {
+  return String(value).trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function isRagiGuddaProject(project = {}, projectSlug = '') {
+  const identity = `${project.name || ''} ${project.slug || projectSlug}`.toLowerCase();
+  return identity.includes('ragi') || identity.includes('ragigudda');
+}
+
+function isTravelDirectionQuestion(question = {}) {
+  const identity = `${question.id || ''} ${question.label || ''}`.toLowerCase();
+  return (identity.includes('direction') && identity.includes('movement')) || identity.includes('travel direction');
+}
+
+function locationDependentOptions(question, location, project, projectSlug) {
+  if (!isRagiGuddaProject(project, projectSlug) || !isTravelDirectionQuestion(question)) return null;
+  return RAGI_GUDDA_DIRECTION_OPTIONS[normaliseDirectionLocation(location)] || [];
 }
 
 function SurveyLocationInput({ locations, value, onChange, airportMode = false }) {

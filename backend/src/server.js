@@ -749,6 +749,17 @@ app.post('/api/responses', async (req, res, next) => {
       return res.status(400).json({ error: `Missing required question: ${missingQuestion.label}` });
     }
 
+    const invalidDependentAnswer = project.questions
+      .map((question) => ({ question, options: directionOptionsForProject(project, question, location) }))
+      .filter(({ options }) => Array.isArray(options))
+      .find(({ question, options }) => {
+        const answer = answers[question.id];
+        return answer !== undefined && answer !== '' && !options.includes(String(answer));
+      });
+    if (invalidDependentAnswer) {
+      return res.status(400).json({ error: `${invalidDependentAnswer.question.label} is not valid for the selected survey location.` });
+    }
+
     const submittedLatitude = normalizeOptionalNumber(latitude);
     const submittedLongitude = normalizeOptionalNumber(longitude);
     const submittedGpsAccuracy = normalizeOptionalNumber(gpsAccuracy);
@@ -3905,6 +3916,37 @@ function questionAppliesToLocation(questionId, location = '') {
   if (isArrival && departureQuestionIds.has(questionId)) return false;
   if (isDeparture && arrivalQuestionIds.has(questionId)) return false;
   return true;
+}
+
+const RAGI_GUDDA_DIRECTION_OPTIONS = {
+  'ragigudda': ['Towards RV Road / Banashankari', 'Towards JP Nagar / Bannerghatta Road'],
+  'ragi gudda': ['Towards RV Road / Banashankari', 'Towards JP Nagar / Bannerghatta Road'],
+  'rose garden junction, rv road': ['Towards South End Circle', 'Towards Banashankari', 'Towards Jayanagar', 'Towards Pipeline Road'],
+  'sarakki junction': ['Towards Banashankari', 'Towards Konanakunte / Kanakapura Road', 'Towards JP Nagar / Outer Ring Road', 'Towards Kadirenahalli / Outer Ring Road'],
+  'konankunte cross': ['Towards Sarakki Junction', 'Towards Kanakapura / Raghuvanahalli', 'Towards Konanakunte Main Road'],
+  'a to b junction': ['Towards Konanakunte Cross', 'Towards Vajarahalli / Kanakapura Road', 'Towards Tippu Circle / BDA 60 ft Road'],
+  '80 ft road': ['Towards Konanakunte / Sarakki', 'Towards Thalaghattapura / Kanakapura', 'Towards Gubbalala / 80 ft Road'],
+  '100 ft road': ['Towards Vajarahalli / Sarakki', 'Towards Thalaghattapura / NICE Road', 'Towards Turahalli / 100 ft Road'],
+  'nice road': ['Towards Bengaluru / Thalaghattapura', 'Towards Kanakapura']
+};
+
+function normaliseDirectionLocation(value = '') {
+  return String(value).trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function isRagiGuddaProject(project) {
+  const identity = `${project?.name || ''} ${project?.slug || ''}`.toLowerCase();
+  return identity.includes('ragi') || identity.includes('ragigudda');
+}
+
+function isTravelDirectionQuestion(question = {}) {
+  const identity = `${question.question_key || question.id || ''} ${question.label || ''}`.toLowerCase();
+  return identity.includes('direction') && identity.includes('movement') || identity.includes('travel direction');
+}
+
+function directionOptionsForProject(project, question, location) {
+  if (!isRagiGuddaProject(project) || !isTravelDirectionQuestion(question)) return null;
+  return RAGI_GUDDA_DIRECTION_OPTIONS[normaliseDirectionLocation(location)] || [];
 }
 
 function createToken(username, role, clientId = null, extraClaims = {}) {

@@ -2257,6 +2257,7 @@ async function ensureDatabase() {
 
   await query(`UPDATE survey_responses SET project_id = $1 WHERE project_id IS NULL`, [projectId]);
   await ensureBengaluruTransportQuestions();
+  await ensureRagiGuddaDirectionQuestion();
   await ensureDefaultClientAccount();
   await ensureEnvironmentAdminAccount();
   await ensureStaffAccountsFromEmployees();
@@ -2281,6 +2282,20 @@ async function ensureBengaluruTransportQuestions() {
     label: 'Mode of transport willing to take from the airport',
     type: 'select',
     options: transportModeOptions,
+    required: true
+  });
+}
+
+async function ensureRagiGuddaDirectionQuestion() {
+  const projectResult = await query(`SELECT id FROM survey_projects WHERE slug = $1 LIMIT 1`, ['origin-destination-survey']);
+  const projectId = projectResult.rows[0]?.id;
+  if (!projectId) return;
+
+  await ensureQuestionAfter(projectId, 'survey_location', {
+    id: 'direction_of_movement',
+    label: 'Direction of Movement',
+    type: 'select',
+    options: Object.values(RAGI_GUDDA_DIRECTION_OPTIONS).flat().filter((value, index, values) => values.indexOf(value) === index),
     required: true
   });
 }

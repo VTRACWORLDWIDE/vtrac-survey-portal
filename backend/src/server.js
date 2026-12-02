@@ -2294,10 +2294,11 @@ async function ensureRagiGuddaDirectionQuestion() {
        OR LOWER(name) LIKE '%ragi%'
     ORDER BY id
   `, [['origin-destination-survey', 'origin-destination-survey-copy']]);
-  for (const project of projects.rows) await ensureQuestionAfter(project.id, 'survey_location', {
+  for (const project of projects.rows) {
+    await ensureQuestionAfter(project.id, 'survey_location', {
     id: 'direction_of_movement',
     label: 'Direction of Movement',
-    type: 'select',
+    type: 'radio',
     options: [
       'Towards RV Road / Banashankari', 'Towards JP Nagar / Bannerghatta Road',
       'Towards South End Circle', 'Towards Banashankari', 'Towards Jayanagar', 'Towards Pipeline Road',
@@ -2309,7 +2310,13 @@ async function ensureRagiGuddaDirectionQuestion() {
       'Towards Bengaluru / Thalaghattapura', 'Towards Kanakapura'
     ],
     required: true
-  });
+    });
+    await query(
+      `UPDATE survey_questions SET type = 'radio', required = TRUE
+       WHERE project_id = $1 AND question_key = 'direction_of_movement'`,
+      [project.id]
+    );
+  }
 }
 
 async function ensureQuestionAfter(projectId, afterQuestionKey, question) {

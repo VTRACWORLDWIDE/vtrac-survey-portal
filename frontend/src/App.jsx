@@ -3802,6 +3802,11 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
                   <p>{selectedProject.description || 'No project description added yet.'}</p>
                 </div>
                 <div className="project-workspace-actions">
+                  {hasAdminPermission('projects.manage') && (
+                    <button className="secondary compact-button" onClick={() => cloneProject(selectedProject)}>
+                      <Copy size={15} /> Clone project
+                    </button>
+                  )}
                   <button className="secondary compact-button" onClick={refreshAdminData} disabled={loading}>
                     <RefreshCw size={15} /> {loading ? 'Refreshing...' : 'Refresh data'}
                   </button>

@@ -3757,12 +3757,12 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
                               {hasAdminPermission('projects.manage') && (
                                 <button
                                   type="button"
-                                  className="icon-button"
+                                  className="secondary compact-button"
                                   aria-label={`Clone ${project.name}`}
                                   title="Clone project"
                                   onClick={(event) => { event.stopPropagation(); cloneProject(project); }}
                                 >
-                                  <Copy size={16} />
+                                  <Copy size={16} /> Clone
                                 </button>
                               )}
                             </td>

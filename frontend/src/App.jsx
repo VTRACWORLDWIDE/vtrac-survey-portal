@@ -1477,7 +1477,9 @@ function isTravelDirectionQuestion(question = {}) {
 }
 
 function locationDependentOptions(question, location, project, projectSlug) {
-  if (!isRagiGuddaProject(project, projectSlug) || !isTravelDirectionQuestion(question)) return null;
+  const isDirectionQuestion = question.id === 'direction_of_movement' || isTravelDirectionQuestion(question);
+  if (!isDirectionQuestion) return null;
+  if (!isRagiGuddaProject(project, projectSlug) && question.id !== 'direction_of_movement') return null;
   const normalized = normaliseDirectionLocation(location);
   if (RAGI_GUDDA_DIRECTION_OPTIONS[normalized]) return RAGI_GUDDA_DIRECTION_OPTIONS[normalized];
   const matchingKey = Object.keys(RAGI_GUDDA_DIRECTION_OPTIONS).find((key) => normalized.includes(key) || key.includes(normalized));

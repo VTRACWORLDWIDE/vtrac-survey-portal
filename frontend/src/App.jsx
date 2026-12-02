@@ -738,7 +738,6 @@ function SurveyForm({ projectSlug }) {
 
       return {
         ...current,
-        location: questionId === 'survey_location' ? value : current.location,
         answers: nextAnswers
       };
     });

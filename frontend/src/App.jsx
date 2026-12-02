@@ -1454,7 +1454,7 @@ function normaliseDirectionLocation(value = '') {
 
 function isRagiGuddaProject(project = {}, projectSlug = '') {
   const identity = `${project.name || ''} ${project.slug || projectSlug}`.toLowerCase();
-  return identity.includes('ragi') || identity.includes('ragigudda');
+  return identity.includes('ragi') || identity.includes('ragigudda') || identity.includes('origin-destination-survey');
 }
 
 function isTravelDirectionQuestion(question = {}) {

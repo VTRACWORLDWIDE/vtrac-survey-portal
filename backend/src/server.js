@@ -3936,7 +3936,7 @@ function normaliseDirectionLocation(value = '') {
 
 function isRagiGuddaProject(project) {
   const identity = `${project?.name || ''} ${project?.slug || ''}`.toLowerCase();
-  return identity.includes('ragi') || identity.includes('ragigudda');
+  return identity.includes('ragi') || identity.includes('ragigudda') || identity.includes('origin-destination-survey');
 }
 
 function isTravelDirectionQuestion(question = {}) {

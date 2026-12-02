@@ -599,6 +599,7 @@ function SurveyForm({ projectSlug }) {
     householdId: '',
     answers: {}
   });
+  const [customDirectionText, setCustomDirectionText] = useState('');
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const [enumeratorStats, setEnumeratorStats] = useState(null);
@@ -695,6 +696,7 @@ function SurveyForm({ projectSlug }) {
     activateCaptureModules();
     setForm((current) => {
       if (field !== 'location' || current.location === value) return { ...current, [field]: value };
+      setCustomDirectionText('');
       const nextAnswers = { ...current.answers };
       (config.questions || []).forEach((question) => {
         if (locationDependentOptions(question, value, config, projectSlug)) delete nextAnswers[question.id];
@@ -725,12 +727,14 @@ function SurveyForm({ projectSlug }) {
       });
 
       if (questionId === 'survey_location') {
+        setCustomDirectionText('');
         (config.questions || []).forEach((question) => {
           if (isTravelDirectionQuestion(question)) {
             delete nextAnswers[question.id];
           }
         });
       }
+      if (questionId === 'direction_of_movement' && !isOtherOption(value)) setCustomDirectionText('');
 
       return {
         ...current,
@@ -899,6 +903,7 @@ function SurveyForm({ projectSlug }) {
       householdId: '',
       answers: {}
     });
+    setCustomDirectionText('');
     clearAudio();
   }
 
@@ -996,6 +1001,15 @@ function SurveyForm({ projectSlug }) {
     const submissionPayload = {
       ...form,
       projectSlug,
+      answers: (() => {
+        const answers = { ...form.answers };
+        if (answers.direction_of_movement && isOtherOption(answers.direction_of_movement)) {
+          const cleaned = customDirectionText.trim().replace(/^towards\s+/i, '');
+          if (!cleaned) return null;
+          answers.direction_of_movement = `Towards ${cleaned}`;
+        }
+        return answers;
+      })(),
       ...gpsPosition,
       audio: audioEnabled ? finalAudio : null,
       surveyStartedAt,
@@ -1003,6 +1017,11 @@ function SurveyForm({ projectSlug }) {
       surveyDurationSeconds,
       clientSubmissionId: createLocalSubmissionId()
     };
+    if (!submissionPayload.answers) {
+      setStatus('Please enter a direction or road name for Others.');
+      setSaving(false);
+      return;
+    }
     try {
       const payload = await sendSubmission(submissionPayload);
       setStatus(`Submitted successfully. Response ID: ${payload.response.id}`);
@@ -1128,6 +1147,8 @@ function SurveyForm({ projectSlug }) {
                 index={index}
                 value={form.answers[question.id] || ''}
                 onChange={(value) => updateAnswer(question.id, value)}
+                customText={question.id === 'direction_of_movement' ? customDirectionText : undefined}
+                onCustomTextChange={question.id === 'direction_of_movement' ? setCustomDirectionText : undefined}
                 onFetchCoordinates={question.id === 'geo_reference' ? fetchGeoReference : undefined}
                 coordinateStatus={question.id === 'geo_reference' ? gpsStatus : ''}
                 hasCoordinates={question.id === 'geo_reference' && Boolean(gpsPosition)}
@@ -1628,7 +1649,7 @@ function parseAirportLocation(location = '') {
   return { location, terminal, movement, point: 'Other', otherText: normalizedPoint };
 }
 
-function QuestionInput({ question, index, value, onChange, disabled = false, onFetchCoordinates, coordinateStatus = '', hasCoordinates = false }) {
+function QuestionInput({ question, index, value, onChange, customText, onCustomTextChange, disabled = false, onFetchCoordinates, coordinateStatus = '', hasCoordinates = false }) {
   const isOdLocation = question.id === 'origin' || question.id === 'destination';
   const numberProps = question.id.includes('minutes')
     ? { min: 0, step: 1, inputMode: 'numeric' }
@@ -1648,6 +1669,8 @@ function QuestionInput({ question, index, value, onChange, disabled = false, onF
             question={question}
             value={value}
             onChange={onChange}
+            customText={customText}
+            onCustomTextChange={onCustomTextChange}
             disabled={disabled}
           />
         )}
@@ -1691,15 +1714,21 @@ function parseOtherAnswer(value = '') {
   return match ? { selected: true, text: match[1] || '' } : { selected: isOtherOption(value), text: '' };
 }
 
-function ChoiceInput({ question, value, onChange, disabled = false }) {
+function ChoiceInput({ question, value, customText, onCustomTextChange, onChange, disabled = false }) {
   const options = Array.isArray(question.options) ? question.options : [];
-  const otherAnswer = parseOtherAnswer(value);
+  const isDirectionQuestion = question.id === 'direction_of_movement';
+  const otherAnswer = isDirectionQuestion
+    ? { selected: isOtherOption(value), text: customText || '' }
+    : parseOtherAnswer(value);
   const selectedValue = otherAnswer.selected ? (options.find(isOtherOption) || 'Other') : value;
   const name = `question-${question.id}`;
 
   function updateOther(text) {
-    const cleaned = text.trim().replace(/^towards\s+/i, '');
-    onChange(cleaned ? `Towards ${cleaned}` : 'Others (Please specify)');
+    if (isDirectionQuestion) {
+      onCustomTextChange?.(text);
+      return;
+    }
+    onChange(text.trim() ? `Other: ${text}` : 'Other');
   }
 
   return (
@@ -1740,7 +1769,7 @@ function ChoiceInput({ question, value, onChange, disabled = false }) {
           className="choice-other-input"
           value={otherAnswer.text}
           onChange={(event) => updateOther(event.target.value)}
-          placeholder="Enter direction or road name"
+          placeholder={isDirectionQuestion ? 'Enter direction or road name' : 'Enter other name or category'}
           aria-label={`Other response for ${question.label}`}
           required={question.required && otherAnswer.selected}
           disabled={disabled}

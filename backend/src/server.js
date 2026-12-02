@@ -409,6 +409,54 @@ app.post('/api/projects', requireAdmin, requireAnyAdminPermission('projects.mana
   }
 });
 
+app.post('/api/projects/:id/clone', requireAdmin, requireAnyAdminPermission('projects.manage'), async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    if (!adminCanAccessProject(req.admin, req.params.id)) return res.status(403).json({ error: 'This project is not assigned to your account.' });
+    const sourceResult = await client.query('SELECT * FROM survey_projects WHERE id = $1 LIMIT 1', [req.params.id]);
+    const source = sourceResult.rows[0];
+    if (!source) return res.status(404).json({ error: 'Source project not found.' });
+
+    const requestedName = String(req.body?.name || '').trim();
+    const name = requestedName || `${source.name} copy`;
+    const baseSlug = slugify(req.body?.slug || `${source.slug}-copy`);
+    let slug = baseSlug;
+    for (let suffix = 2; ; suffix += 1) {
+      const existing = await client.query('SELECT 1 FROM survey_projects WHERE slug = $1 LIMIT 1', [slug]);
+      if (!existing.rows[0]) break;
+      slug = `${baseSlug}-${suffix}`;
+    }
+    const settings = normalizeProjectSettings(source.settings, slug);
+    settings.status = 'draft';
+    settings.archivedAt = '';
+    const inserted = await client.query(
+      `INSERT INTO survey_projects (organisation_id, workspace_id, owner_username, name, slug, description, locations, settings, is_active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,FALSE) RETURNING *`,
+      [source.organisation_id, source.workspace_id, req.admin.username || source.owner_username || adminUsername, name, slug, source.description, source.locations, JSON.stringify(settings)]
+    );
+    const clone = inserted.rows[0];
+    const questions = await client.query(
+      `SELECT question_key, label, type, options, required, sort_order
+       FROM survey_questions WHERE project_id = $1 ORDER BY sort_order, id`,
+      [source.id]
+    );
+    for (const question of questions.rows) {
+      await client.query(
+        `INSERT INTO survey_questions (project_id, question_key, label, type, options, required, sort_order)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [clone.id, question.question_key, question.label, question.type, JSON.stringify(question.options || []), question.required, question.sort_order]
+      );
+    }
+    await client.query('COMMIT');
+    res.status(201).json({ project: await loadProjectForAdmin(clone.id), clonedFrom: String(source.id), copiedQuestions: questions.rows.length, copiedResponses: 0 });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(error);
+  } finally {
+    client.release();
+  }
+});
+
 app.put('/api/projects/:id', requireAdmin, requireAnyAdminPermission('projects.manage', 'surveys.design'), async (req, res, next) => {
   try {
     if (!adminCanAccessProject(req.admin, req.params.id)) return res.status(403).json({ error: 'This project is not assigned to your account.' });

@@ -3049,6 +3049,29 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
     return payload.project;
   }
 
+  async function cloneProject(project) {
+    if (!project) return null;
+    const defaultName = `${project.name} copy`;
+    const name = window.prompt('Name for the cloned project', defaultName);
+    if (!name?.trim()) return null;
+    setStatus('Cloning project...');
+    const response = await fetch(`${apiBase}/api/projects/${project.id}/clone`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name.trim() })
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      setStatus(payload.error || 'Unable to clone project.');
+      return null;
+    }
+    setStatus('Project cloned as a new draft. Responses were not copied.');
+    await loadProjects();
+    setSelectedId(payload.project.id);
+    openProjectWorkspace(payload.project, 'form');
+    return payload.project;
+  }
+
   async function deployProject(project = selectedProject) {
     if (!project) return null;
     const confirmed = window.confirm(`Deploy "${project.name}"? Its public survey link will begin accepting submissions.`);
@@ -3700,6 +3723,7 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
                         <th>Last modified</th>
                         <th>Date deployed</th>
                         <th>Submissions</th>
+                        <th>Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3729,12 +3753,25 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
                             <td>{formatProjectDate(project.updatedAt)}</td>
                             <td>{project.isActive ? formatProjectDate(project.createdAt) : '-'}</td>
                             <td><span className="submission-pill">{project.responseCount || 0}</span></td>
+                            <td>
+                              {hasAdminPermission('projects.manage') && (
+                                <button
+                                  type="button"
+                                  className="icon-button"
+                                  aria-label={`Clone ${project.name}`}
+                                  title="Clone project"
+                                  onClick={(event) => { event.stopPropagation(); cloneProject(project); }}
+                                >
+                                  <Copy size={16} />
+                                </button>
+                              )}
+                            </td>
                           </tr>
                         );
                       })}
                       {filteredProjects.length === 0 && (
                         <tr>
-                          <td colSpan="7"><p className="empty">No projects match this view.</p></td>
+                          <td colSpan="8"><p className="empty">No projects match this view.</p></td>
                         </tr>
                       )}
                     </tbody>

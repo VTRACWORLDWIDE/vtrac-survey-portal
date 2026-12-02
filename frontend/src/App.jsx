@@ -1462,7 +1462,8 @@ const RAGI_GUDDA_DIRECTION_OPTIONS = {
 };
 
 function normaliseDirectionLocation(value = '') {
-  return String(value).trim().toLowerCase().replace(/\s+/g, ' ');
+  const selected = Array.isArray(value) ? value[0] : value;
+  return String(selected || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 function isRagiGuddaProject(project = {}, projectSlug = '') {
@@ -1477,7 +1478,10 @@ function isTravelDirectionQuestion(question = {}) {
 
 function locationDependentOptions(question, location, project, projectSlug) {
   if (!isRagiGuddaProject(project, projectSlug) || !isTravelDirectionQuestion(question)) return null;
-  return RAGI_GUDDA_DIRECTION_OPTIONS[normaliseDirectionLocation(location)] || [];
+  const normalized = normaliseDirectionLocation(location);
+  if (RAGI_GUDDA_DIRECTION_OPTIONS[normalized]) return RAGI_GUDDA_DIRECTION_OPTIONS[normalized];
+  const matchingKey = Object.keys(RAGI_GUDDA_DIRECTION_OPTIONS).find((key) => normalized.includes(key) || key.includes(normalized));
+  return matchingKey ? RAGI_GUDDA_DIRECTION_OPTIONS[matchingKey] : [];
 }
 
 function SurveyLocationInput({ locations, value, onChange, airportMode = false }) {

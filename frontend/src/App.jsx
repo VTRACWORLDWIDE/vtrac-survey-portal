@@ -707,9 +707,9 @@ function SurveyForm({ projectSlug }) {
     activateCaptureModules();
     const originMapping = questionId === 'origin_locality' ? originLocalityMap[value] : null;
     const destinationMapping = questionId === 'destination_locality' ? originLocalityMap[value] : null;
-    setForm((current) => ({
-      ...current,
-      answers: deriveAnswers({
+
+    setForm((current) => {
+      const nextAnswers = deriveAnswers({
         ...current.answers,
         [questionId]: value,
         ...(originMapping ? {
@@ -722,10 +722,23 @@ function SurveyForm({ projectSlug }) {
           destination_mapped_area: destinationMapping.area,
           destination_division: destinationMapping.division
         } : {})
-      })
-    }));
-  }
+      });
 
+      if (questionId === 'survey_location') {
+        (config.questions || []).forEach((question) => {
+          if (isTravelDirectionQuestion(question)) {
+            delete nextAnswers[question.id];
+          }
+        });
+      }
+
+      return {
+        ...current,
+        location: questionId === 'survey_location' ? value : current.location,
+        answers: nextAnswers
+      };
+    });
+  }
   async function startAudioRecording() {
     if (mediaRecorder || audioRef.current) return true;
     if (audioStartPromiseRef.current) return audioStartPromiseRef.current;

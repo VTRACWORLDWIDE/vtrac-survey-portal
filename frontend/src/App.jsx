@@ -2181,7 +2181,7 @@ function ClientDashboard({ token, onLogout }) {
 
   useEffect(() => {
     loadDashboard();
-  }, [queryString]);
+  }, [queryString, activeAdminSection, projectWorkspaceTab]);
 
   function clearDateFilters() {
     setFilters({ dateFrom: '', dateTo: '' });

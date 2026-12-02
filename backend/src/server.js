@@ -2295,7 +2295,16 @@ async function ensureRagiGuddaDirectionQuestion() {
     id: 'direction_of_movement',
     label: 'Direction of Movement',
     type: 'select',
-    options: Object.values(RAGI_GUDDA_DIRECTION_OPTIONS).flat().filter((value, index, values) => values.indexOf(value) === index),
+    options: [
+      'Towards RV Road / Banashankari', 'Towards JP Nagar / Bannerghatta Road',
+      'Towards South End Circle', 'Towards Banashankari', 'Towards Jayanagar', 'Towards Pipeline Road',
+      'Towards Konanakunte / Kanakapura Road', 'Towards JP Nagar / Outer Ring Road', 'Towards Kadirenahalli / Outer Ring Road',
+      'Towards Sarakki Junction', 'Towards Kanakapura / Raghuvanahalli', 'Towards Konanakunte Main Road',
+      'Towards Konanakunte Cross', 'Towards Vajarahalli / Kanakapura Road', 'Towards Tippu Circle / BDA 60 ft Road',
+      'Towards Konanakunte / Sarakki', 'Towards Thalaghattapura / Kanakapura', 'Towards Gubbalala / 80 ft Road',
+      'Towards Vajarahalli / Sarakki', 'Towards Thalaghattapura / NICE Road', 'Towards Turahalli / 100 ft Road',
+      'Towards Bengaluru / Thalaghattapura', 'Towards Kanakapura'
+    ],
     required: true
   });
 }

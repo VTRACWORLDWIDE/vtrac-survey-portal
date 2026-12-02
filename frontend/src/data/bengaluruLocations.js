@@ -65,7 +65,324 @@ const locationGroups = {
   ]
 };
 
-export const bengaluruLocations = [...new Set(Object.values(locationGroups).flat())];
+const expandedLocalities = `
+Sarakki
+Konankunte Cross
+Doddakallasandra
+Gubbalala
+Raghuvanahalli
+Vajarahalli
+Talaghattapura
+Silk Institute
+Mallasandra
+Nagegowdanapalya
+Adarsha Layout
+Voderahalli
+Thippasandra
+Agara (Kanakapura Road)
+Kaggalipura
+Somanahalli
+Udayapura
+Saluhunase
+Nettigere
+Gulakamale
+Bolare
+Harohalli
+Tataguni
+JP Nagar 1st Phase
+JP Nagar 2nd Phase
+JP Nagar 3rd Phase
+JP Nagar 4th Phase
+JP Nagar 5th Phase
+JP Nagar 6th Phase
+JP Nagar 7th Phase
+JP Nagar 8th Phase
+JP Nagar 9th Phase
+Puttenahalli
+RBI Layout
+Brigade Millennium
+Chunchaghatta
+Kothnur Dinne
+Jaraganahalli
+Elita Promenade
+Panduranga Nagar
+Jayanagar 1st Block
+Jayanagar 2nd Block
+Jayanagar 3rd Block
+Jayanagar 4th Block
+Jayanagar 5th Block
+Jayanagar 6th Block
+Jayanagar 7th Block
+Jayanagar 8th Block
+Jayanagar 9th Block
+Ragigudda
+Tilak Nagar
+Byrasandra
+South End Circle
+RV Road
+Rose Garden
+Ashoka Pillar
+Madhavan Park
+Siddapura
+Banashankari 1st Stage
+Banashankari 2nd Stage
+Banashankari 3rd Stage
+Banashankari 5th Stage
+Banashankari 6th Stage
+Banashankari Temple
+Banashankari TTMC
+Kadirenahalli
+Yarab Nagar
+ISRO Layout
+Vasanthapura
+Chikkalasandra
+Ittamadu
+Kathriguppe
+Hosakerehalli
+Srinivasanagar
+Girinagar
+Avalahalli
+Byatarayanapura (Mysore Road)
+Uttarahalli Main Road
+Subramanyapura
+Turahalli
+Happy Valley Layout
+BEML Layout (Uttarahalli)
+Poornaprajna Layout
+Bharath Housing Society Layout
+AGS Layout
+Vishwa Bharathi Housing Society Layout
+Channasandra (RR Nagar)
+Kodipalya
+Kengeri Satellite Town
+Kommaghatta
+Hemmigepura
+Bheemanakuppe
+Nadaprabhu Kempegowda Layout
+Bilekahalli
+Arekere
+Kalena Agrahara
+Kembathalli
+Doddakammanahalli
+Basavanapura
+Tejaswini Nagar
+Akshayanagar
+Nyanappanahalli
+Devarachikkanahalli
+Vijaya Bank Layout
+Ranka Colony
+IIM Bangalore
+Bannerghatta
+Kalkere (Bannerghatta Road)
+Sakalavara
+BTM 1st Stage
+BTM 2nd Stage
+BTM 3rd Stage
+BTM 4th Stage
+Central Silk Board
+Tavarekere (BTM)
+Suddaguntepalya
+Koramangala 1st Block
+Koramangala 2nd Block
+Koramangala 3rd Block
+Koramangala 4th Block
+Koramangala 5th Block
+Koramangala 6th Block
+Koramangala 7th Block
+Koramangala 8th Block
+Ejipura
+Hongasandra
+Garvebhavi Palya
+Kudlu
+HSR Layout Sector 1
+HSR Layout Sector 2
+HSR Layout Sector 3
+HSR Layout Sector 4
+HSR Layout Sector 5
+HSR Layout Sector 6
+HSR Layout Sector 7
+Mangammanapalya
+Somasundarapalya
+Harlur
+Electronic City
+Konappana Agrahara
+Doddathoguru
+Neeladri Nagar
+Bettadasanapura
+Chikkathoguru
+Rayasandra
+Basapura
+Hebbagodi
+Huskur
+Heelalige
+Jigani Industrial Area
+Sarjapura
+Hosur
+Basavanagudi
+Gandhi Bazaar
+NR Colony
+Thyagarajanagar
+Vishweshwarapura
+Kalasipalya
+Chamrajpet
+Azad Nagar
+Shankarapura
+Mission Road
+Richmond Circle
+Shantinagar
+Langford Road
+Double Road
+Residency Road
+Vidhana Soudha
+Chickpet
+Seshadripuram
+Vasanth Nagar
+Mysore Road
+Nayandahalli
+Pantharapalya
+Deepanjali Nagar
+Bapujinagar
+Chandra Layout
+Attiguppe
+RPC Layout
+Hampi Nagar
+Moodalapalya
+Maruthi Nagar (Nagarbhavi)
+Kottigepalya
+Sunkadakatte
+Herohalli
+Ullal
+Sir M Visvesvaraya Layout
+Jnana Bharathi
+Bangalore University
+Kumbalgodu Industrial Area
+Rajajinagar
+Basaveshwaranagar
+Mahalakshmi Layout
+Mahalakshmipuram
+Malleshwaram
+Bagalagunte
+Tumkur Road
+Nelamangala
+Domlur
+Old Airport Road
+Murugeshpalya
+New Thippasandra
+Mahadevapura
+Marathahalli
+Kadubeesanahalli
+Bellandur
+Devarabeesanahalli
+Panathur
+Munnekollal
+Brookefield
+Kundalahalli
+Whitefield
+EPIP Zone
+Hoodi
+Varthur
+Gunjur
+Balagere
+Carmelaram
+Doddakannelli
+Kaikondrahalli
+Kasavanahalli
+Sarjapur Road
+RT Nagar
+Sanjaynagar
+Ganganagar
+Sadashivanagar
+Palace Guttahalli
+RMV Extension
+Mathikere
+New BEL Road
+Sahakara Nagar
+Jakkur
+Thanisandra
+Hennur
+Kothanur (Hennur Road)
+Banaswadi
+Kalyan Nagar
+Kammanahalli
+Horamavu
+Ramamurthy Nagar
+HBR Layout
+HRBR Layout
+Frazer Town
+Cox Town
+Lingarajapuram
+Kempegowda International Airport
+Kalyani Magnum Tech Park
+Brigade Software Park
+Global Tech Park
+IBC Knowledge Park
+Bagmane Tech Park
+Bagmane World Technology Center
+Embassy TechVillage
+Manyata Tech Park
+International Tech Park Bangalore
+Harohalli Industrial Area
+Bidadi Industrial Area
+Peenya Industrial Area
+KSIT
+KS School of Engineering
+Dayananda Sagar Institutions
+RV College of Engineering
+BMS College of Engineering
+PES University
+Jain University (Kanakapura Road)
+Christ University
+National Law School of India University
+Apollo Hospital (Bannerghatta Road)
+Fortis Hospital (Bannerghatta Road)
+Sagar Hospitals
+Jayadeva Hospital
+NIMHANS
+Bangalore Hospital
+BGS Gleneagles Global Hospital
+Sri Sri Hospital
+Victoria Hospital
+St John's Hospital
+Narayana Health City
+Forum South Bengaluru
+Vega City Mall
+Royal Meenakshi Mall
+Gopalan Arcade Mall
+Jayanagar Shopping Complex
+Mantri Square
+Orion Mall
+Majestic Bus Station
+KSR Bengaluru Railway Station
+SMVT Bengaluru Railway Station
+Yeshwanthpur Railway Station
+Banashankari Bus Station
+Shantinagar Bus Station
+Mysore Road Satellite Bus Station
+Kanakapura
+Harohalli
+Ramanagara
+Channapatna
+Maddur
+Srirangapatna
+Malavalli
+Kollegal
+Chamarajanagar
+T Narasipura
+Sathanur
+Tumakuru
+Kunigal
+Hassan
+Doddaballapura
+Chikkaballapura
+Hoskote
+Kolar
+Malur
+Bangarapet
+Denkanikottai
+Krishnagiri
+`.split('\n').map((value) => value.trim()).filter(Boolean);
+
+export const bengaluruLocations = [...new Set([...Object.values(locationGroups).flat(), ...expandedLocalities])];
 
 export const bengaluruLocationAliases = {
   KIA: ['Kempegowda International Airport'],
@@ -106,6 +423,17 @@ export const bengaluruLocationAliases = {
   Tumakuru: ['Tumakuru'],
   Mysore: ['Mysuru'],
   Mysuru: ['Mysuru']
+  , 'Konankunte': ['Konanakunte']
+  , 'Sarakkai': ['Sarakki']
+  , 'JPN': ['JP Nagar']
+  , 'J P Nagar': ['JP Nagar']
+  , BSK: ['Banashankari']
+  , 'RR Nagar': ['RR Nagar']
+  , Vajrahalli: ['Vajarahalli']
+  , Thalaghattapura: ['Talaghattapura']
+  , Thurahalli: ['Turahalli']
+  , Bangalore: ['Bengaluru']
+  , 'E City': ['Electronic City']
 };
 
 export function normalizeLocationSearch(value = '') {

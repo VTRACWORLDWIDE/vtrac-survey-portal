@@ -754,7 +754,13 @@ app.post('/api/responses', async (req, res, next) => {
       .filter(({ options }) => Array.isArray(options))
       .find(({ question, options }) => {
         const answer = answers[question.id];
-        return answer !== undefined && answer !== '' && !options.includes(String(answer));
+        const normalizedAnswer = String(answer || '').trim();
+        const isCustomDirection = question.id === 'direction_of_movement'
+          && /^towards\s+.+/i.test(normalizedAnswer)
+          && !/^others?(?:\s*\(.*\))?$/i.test(normalizedAnswer);
+        return normalizedAnswer !== ''
+          && !options.includes(normalizedAnswer)
+          && !isCustomDirection;
       });
     if (invalidDependentAnswer) {
       return res.status(400).json({ error: `${invalidDependentAnswer.question.label} is not valid for the selected survey location.` });
@@ -3958,6 +3964,7 @@ const RAGI_GUDDA_DIRECTION_OPTIONS = {
   'rose garden junction, rv road': ['Towards South End Circle', 'Towards Banashankari', 'Towards Jayanagar', 'Towards Pipeline Road'],
   'sarakki junction': ['Towards Banashankari', 'Towards Konanakunte / Kanakapura Road', 'Towards JP Nagar / Outer Ring Road', 'Towards Kadirenahalli / Outer Ring Road'],
   'konankunte cross': ['Towards Sarakki Junction', 'Towards Kanakapura / Raghuvanahalli', 'Towards Konanakunte Main Road'],
+  'konanakunte cross': ['Towards Sarakki Junction', 'Towards Kanakapura / Raghuvanahalli', 'Towards Konanakunte Main Road'],
   'a to b junction': ['Towards Konanakunte Cross', 'Towards Vajarahalli / Kanakapura Road', 'Towards Tippu Circle / BDA 60 ft Road'],
   '80 ft road': ['Towards Konanakunte / Sarakki', 'Towards Thalaghattapura / Kanakapura', 'Towards Gubbalala / 80 ft Road'],
   '100 ft road': ['Towards Vajarahalli / Sarakki', 'Towards Thalaghattapura / NICE Road', 'Towards Turahalli / 100 ft Road'],
@@ -3980,7 +3987,11 @@ function isTravelDirectionQuestion(question = {}) {
 
 function directionOptionsForProject(project, question, location) {
   if (!isRagiGuddaProject(project) || !isTravelDirectionQuestion(question)) return null;
-  return RAGI_GUDDA_DIRECTION_OPTIONS[normaliseDirectionLocation(location)] || [];
+  const normalized = normaliseDirectionLocation(location);
+  const options = RAGI_GUDDA_DIRECTION_OPTIONS[normalized]
+    || RAGI_GUDDA_DIRECTION_OPTIONS[Object.keys(RAGI_GUDDA_DIRECTION_OPTIONS).find((key) => normalized.includes(key) || key.includes(normalized))]
+    || [];
+  return [...options, 'Others (Please specify)'];
 }
 
 function createToken(username, role, clientId = null, extraClaims = {}) {

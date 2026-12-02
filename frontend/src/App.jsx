@@ -1459,6 +1459,7 @@ const RAGI_GUDDA_DIRECTION_OPTIONS = {
   'rose garden junction, rv road': ['Towards South End Circle', 'Towards Banashankari', 'Towards Jayanagar', 'Towards Pipeline Road'],
   'sarakki junction': ['Towards Banashankari', 'Towards Konanakunte / Kanakapura Road', 'Towards JP Nagar / Outer Ring Road', 'Towards Kadirenahalli / Outer Ring Road'],
   'konankunte cross': ['Towards Sarakki Junction', 'Towards Kanakapura / Raghuvanahalli', 'Towards Konanakunte Main Road'],
+  'konanakunte cross': ['Towards Sarakki Junction', 'Towards Kanakapura / Raghuvanahalli', 'Towards Konanakunte Main Road'],
   'a to b junction': ['Towards Konanakunte Cross', 'Towards Vajarahalli / Kanakapura Road', 'Towards Tippu Circle / BDA 60 ft Road'],
   '80 ft road': ['Towards Konanakunte / Sarakki', 'Towards Thalaghattapura / Kanakapura', 'Towards Gubbalala / 80 ft Road'],
   '100 ft road': ['Towards Vajarahalli / Sarakki', 'Towards Thalaghattapura / NICE Road', 'Towards Turahalli / 100 ft Road'],
@@ -1485,9 +1486,9 @@ function locationDependentOptions(question, location, project, projectSlug) {
   if (!isDirectionQuestion) return null;
   if (!isRagiGuddaProject(project, projectSlug) && question.id !== 'direction_of_movement') return null;
   const normalized = normaliseDirectionLocation(location);
-  if (RAGI_GUDDA_DIRECTION_OPTIONS[normalized]) return RAGI_GUDDA_DIRECTION_OPTIONS[normalized];
+  if (RAGI_GUDDA_DIRECTION_OPTIONS[normalized]) return [...RAGI_GUDDA_DIRECTION_OPTIONS[normalized], 'Others (Please specify)'];
   const matchingKey = Object.keys(RAGI_GUDDA_DIRECTION_OPTIONS).find((key) => normalized.includes(key) || key.includes(normalized));
-  return matchingKey ? RAGI_GUDDA_DIRECTION_OPTIONS[matchingKey] : [];
+  return matchingKey ? [...RAGI_GUDDA_DIRECTION_OPTIONS[matchingKey], 'Others (Please specify)'] : [];
 }
 
 function SurveyLocationInput({ locations, value, onChange, airportMode = false }) {
@@ -1682,7 +1683,7 @@ function QuestionInput({ question, index, value, onChange, disabled = false, onF
 }
 
 function isOtherOption(option = '') {
-  return /^others?$/i.test(String(option).trim());
+  return /^others?(?:\s*\(.*\))?$/i.test(String(option).trim());
 }
 
 function parseOtherAnswer(value = '') {
@@ -1697,7 +1698,8 @@ function ChoiceInput({ question, value, onChange, disabled = false }) {
   const name = `question-${question.id}`;
 
   function updateOther(text) {
-    onChange(text.trim() ? `Other: ${text}` : 'Other');
+    const cleaned = text.trim().replace(/^towards\s+/i, '');
+    onChange(cleaned ? `Towards ${cleaned}` : 'Others (Please specify)');
   }
 
   return (
@@ -1738,9 +1740,9 @@ function ChoiceInput({ question, value, onChange, disabled = false }) {
           className="choice-other-input"
           value={otherAnswer.text}
           onChange={(event) => updateOther(event.target.value)}
-          placeholder="Enter other name or category"
+          placeholder="Enter direction or road name"
           aria-label={`Other response for ${question.label}`}
-          required={question.required}
+          required={question.required && otherAnswer.selected}
           disabled={disabled}
           autoFocus={!disabled}
         />

@@ -146,3 +146,23 @@ Then restart the API:
 ```bash
 sudo systemctl restart vtrac-survey-api
 ```
+
+## 7. Production frontend publication
+
+The VM builds the frontend from the repository, but Nginx serves the separate `/var/www/vtrac-survey` directory. Publish the compiled assets there only after the build succeeds. Back up the current frontend first, copy assets before activating the new HTML, then validate and reload Nginx.
+
+```bash
+cd /home/nagendrareddy/vtrac-survey-portal
+git checkout feature/surveyos-p3b-data-quality
+git pull --ff-only origin feature/surveyos-p3b-data-quality
+sudo cp -a /var/www/vtrac-survey "/var/www/vtrac-survey.backup.$(date +%Y%m%d%H%M%S)"
+cd frontend
+npm run build
+sudo rsync -a --delete dist/assets/ /var/www/vtrac-survey/assets/
+sudo install -m 0644 dist/index.html /var/www/vtrac-survey/index.html
+sudo nginx -t
+sudo systemctl reload nginx
+curl -fsS http://127.0.0.1:8081/api/health
+```
+
+Verify the public HTML references the newly built JavaScript bundle before declaring deployment complete. Do not restart the API for frontend-only changes.

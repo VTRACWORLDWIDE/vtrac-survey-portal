@@ -2287,11 +2287,14 @@ async function ensureBengaluruTransportQuestions() {
 }
 
 async function ensureRagiGuddaDirectionQuestion() {
-  const projectResult = await query(`SELECT id FROM survey_projects WHERE slug = $1 LIMIT 1`, ['origin-destination-survey']);
-  const projectId = projectResult.rows[0]?.id;
-  if (!projectId) return;
-
-  await ensureQuestionAfter(projectId, 'survey_location', {
+  const projects = await query(`
+    SELECT id
+    FROM survey_projects
+    WHERE slug = ANY($1::text[])
+       OR LOWER(name) LIKE '%ragi%'
+    ORDER BY id
+  `, [['origin-destination-survey', 'origin-destination-survey-copy']]);
+  for (const project of projects.rows) await ensureQuestionAfter(project.id, 'survey_location', {
     id: 'direction_of_movement',
     label: 'Direction of Movement',
     type: 'select',

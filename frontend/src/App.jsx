@@ -2168,7 +2168,6 @@ function ClientDashboard({ token, onLogout }) {
   const [filters, setFilters] = useState({ dateFrom: '', dateTo: '' });
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const dashboardRequestRef = useRef(0);
   const authHeaders = { Authorization: `Bearer ${token}` };
   const selectedProject = projects.find((project) => String(project.id) === String(selectedId)) || projects[0];
   const totalSamples = Number(data?.totals?.total_samples || 0);
@@ -2670,6 +2669,7 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
   const [audioPreview, setAudioPreview] = useState(null);
   const [projectSearch, setProjectSearch] = useState('');
   const projectSearchInputRef = useRef(null);
+  const dashboardRequestRef = useRef(0);
   const [projectStatusFilter, setProjectStatusFilter] = useState('deployed');
   const isInitialSurveyDesigner = normalizeAdminRoleKey(session?.role) === 'surveyDesigner';
   const [activeAdminSection, setActiveAdminSection] = useState(isInitialSurveyDesigner ? 'projectWorkspace' : 'overview');
@@ -3043,9 +3043,11 @@ function AdminDashboard({ token, session, onLogout, enterpriseMode = false, onTo
     loadRecoveryRequests();
   }, []);
 
+  const projectDataOpen = activeAdminSection === 'projectWorkspace' && projectWorkspaceTab === 'data';
+
   useEffect(() => {
     loadDashboard();
-  }, [queryString]);
+  }, [queryString, projectDataOpen]);
 
   useEffect(() => {
     loadFilterOptions();

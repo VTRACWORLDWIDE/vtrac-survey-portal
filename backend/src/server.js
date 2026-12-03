@@ -2263,7 +2263,6 @@ async function ensureDatabase() {
 
   await query(`UPDATE survey_responses SET project_id = $1 WHERE project_id IS NULL`, [projectId]);
   await ensureBengaluruTransportQuestions();
-  await ensureRagiGuddaDirectionQuestion();
   await ensureDefaultClientAccount();
   await ensureEnvironmentAdminAccount();
   await ensureStaffAccountsFromEmployees();
@@ -2290,39 +2289,6 @@ async function ensureBengaluruTransportQuestions() {
     options: transportModeOptions,
     required: true
   });
-}
-
-async function ensureRagiGuddaDirectionQuestion() {
-  const projects = await query(`
-    SELECT id
-    FROM survey_projects
-    WHERE slug = ANY($1::text[])
-       OR LOWER(name) LIKE '%ragi%'
-    ORDER BY id
-  `, [['origin-destination-survey', 'origin-destination-survey-copy']]);
-  for (const project of projects.rows) {
-    await ensureQuestionAfter(project.id, 'survey_location', {
-    id: 'direction_of_movement',
-    label: 'Direction of Movement',
-    type: 'radio',
-    options: [
-      'Towards RV Road / Banashankari', 'Towards JP Nagar / Bannerghatta Road',
-      'Towards South End Circle', 'Towards Banashankari', 'Towards Jayanagar', 'Towards Pipeline Road',
-      'Towards Konanakunte / Kanakapura Road', 'Towards JP Nagar / Outer Ring Road', 'Towards Kadirenahalli / Outer Ring Road',
-      'Towards Sarakki Junction', 'Towards Kanakapura / Raghuvanahalli', 'Towards Konanakunte Main Road',
-      'Towards Konanakunte Cross', 'Towards Vajarahalli / Kanakapura Road', 'Towards Tippu Circle / BDA 60 ft Road',
-      'Towards Konanakunte / Sarakki', 'Towards Thalaghattapura / Kanakapura', 'Towards Gubbalala / 80 ft Road',
-      'Towards Vajarahalli / Sarakki', 'Towards Thalaghattapura / NICE Road', 'Towards Turahalli / 100 ft Road',
-      'Towards Bengaluru / Thalaghattapura', 'Towards Kanakapura'
-    ],
-    required: true
-    });
-    await query(
-      `UPDATE survey_questions SET type = 'radio', required = TRUE
-       WHERE project_id = $1 AND question_key = 'direction_of_movement'`,
-      [project.id]
-    );
-  }
 }
 
 async function ensureQuestionAfter(projectId, afterQuestionKey, question) {
